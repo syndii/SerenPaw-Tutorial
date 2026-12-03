@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="800" viewBox="0 0 1300 800">
+<title>手工宠物零食数据关系图</title>
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10" fill="#506475"/></marker></defs>
+<rect width="1300" height="800" fill="white"/>
+<style>text{font-family:Arial,"Microsoft YaHei",sans-serif;fill:#172b3b} .edge{stroke:#506475;stroke-width:2;fill:none;marker-end:url(#arrow)} .label{font-size:20px}</style>
+<text x="35" y="30" font-size="24" font-weight="bold">手工宠物零食数据关系图</text>
+<path class="edge" d="M335 125 H495"/>
+<text class="label" x="365" y="113">1 对多</text>
+<path class="edge" d="M185 205 V355"/>
+<text class="label" x="200" y="287">1 对多</text>
+<path class="edge" d="M645 205 V260 H365 V390 H335"/>
+<text class="label" x="375" y="295">Pet 1 对多 Order</text>
+<path class="edge" d="M335 445 H495"/>
+<text class="label" x="365" y="432">1 对多</text>
+<path class="edge" d="M955 445 H795"/>
+<text class="label" x="825" y="432">1 对多</text>
+<path class="edge" d="M795 125 H955"/>
+<text class="label" x="823" y="113">多对多</text>
+<path class="edge" d="M1105 355 V205"/>
+<text class="label" x="1120" y="287">多对多</text>
+<rect x="35" y="55" width="300" height="150" rx="10" fill="#f0f4f7" stroke="#b4c3ce"/>
+<text x="50" y="87" font-size="23" font-weight="bold">User 用户</text>
+<text x="50" y="122" font-size="19">Django 内置</text>
+<text x="50" y="152" font-size="19">username</text>
+<text x="50" y="182" font-size="19">password</text>
+<rect x="495" y="55" width="300" height="150" rx="10" fill="#f0f4f7" stroke="#b4c3ce"/>
+<text x="510" y="87" font-size="23" font-weight="bold">Pet 宠物</text>
+<text x="510" y="122" font-size="19">owner → User</text>
+<text x="510" y="152" font-size="19">name, species</text>
+<text x="510" y="182" font-size="19">allergies ↔ Allergen</text>
+<rect x="955" y="55" width="300" height="150" rx="10" fill="#f0f4f7" stroke="#b4c3ce"/>
+<text x="970" y="87" font-size="23" font-weight="bold">Allergen 过敏原</text>
+<text x="970" y="122" font-size="19">name 唯一</text>
+<text x="970" y="152" font-size="19">宠物和商品共用标签</text>
+<rect x="35" y="355" width="300" height="180" rx="10" fill="#f0f4f7" stroke="#b4c3ce"/>
+<text x="50" y="387" font-size="23" font-weight="bold">Order 订单</text>
+<text x="50" y="422" font-size="19">user → User, pet → Pet</text>
+<text x="50" y="452" font-size="19">total, status, expected_date</text>
+<text x="50" y="482" font-size="19">payment_method, is_paid</text>
+<text x="50" y="512" font-size="19">address 下单地址</text>
+<rect x="495" y="355" width="300" height="150" rx="10" fill="#f0f4f7" stroke="#b4c3ce"/>
+<text x="510" y="387" font-size="23" font-weight="bold">OrderItem 明细</text>
+<text x="510" y="422" font-size="19">order → Order</text>
+<text x="510" y="452" font-size="19">product → Product</text>
+<text x="510" y="482" font-size="19">qty, price</text>
+<rect x="955" y="355" width="300" height="150" rx="10" fill="#f0f4f7" stroke="#b4c3ce"/>
+<text x="970" y="387" font-size="23" font-weight="bold">Product 商品</text>
+<text x="970" y="422" font-size="19">name, price, stock, species</text>
+<text x="970" y="452" font-size="19">ingredients, preparation_days</text>
+<text x="970" y="482" font-size="19">allergens ↔ Allergen</text>
+<path class="edge" d="M35 125 H15 V640 H35"/>
+<rect x="35" y="565" width="300" height="150" rx="10" fill="#f0f4f7" stroke="#b4c3ce"/>
+<text x="50" y="600" font-size="23" font-weight="bold">Address 常用地址</text>
+<text x="50" y="635" font-size="19">owner → User（1 对多）</text>
+<text x="50" y="670" font-size="19">text 地址文字</text>
+<text x="380" y="620" font-size="19">Order.address 复制地址文字，保留当次下单地址。</text>
+<text x="380" y="660" font-size="19">Address 修改后不影响旧订单，不设置外键。</text>
+<text x="35" y="765" font-size="20">两组多对多关系由 Django 自动生成中间表。完整字段见教程第09节。</text></svg>

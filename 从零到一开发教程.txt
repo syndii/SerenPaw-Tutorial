@@ -1,0 +1,1948 @@
+手工宠物零食 教学简化版：从零到一开发教程
+
+版本：2026年12月03日
+
+Python 3.13、Django 5.2.19、SQLite、Bootstrap。一个 shop App，页面为中文，代码注释为中文。
+
+项目保留地址选择、过敏提醒、分类分页、预定、库存、模拟付款和15分钟过期。电邮只是账号输入框的标签，不检查电邮格式。
+
+使用方法
+
+将源码包解压为“参考源码”，在旁边创建 SerenPawPractice，跟着教程写。所有命令在 PowerShell 终端执行；代码块按文件名复制。
+
+每次修改 Python 文件后执行 py manage.py check。完整流程在第14节后测试，不要在页面尚未写完时提交订单。
+
+目录
+
+- 01 安装 Python 和创建虚拟环境
+- 02 新建项目
+- 03 创建 shop App
+- 04 配置 settings.py
+- 05 写第一个视图
+- 06 配置路由
+- 07 写公共模板、首页和 CSS
+- 08 启动第一个页面
+- 09 设计数据表并建表
+- 10 配置后台和演示数据
+- 11 写注册、登录和退出
+- 12 写宠物档案和删除
+- 13 写商品分类、分页和选购
+- 14 写订单、模拟付款和过期倒计时
+- 15 启动脚本和完整验收
+
+
+01 安装 Python 和创建虚拟环境
+
+安装 Python 3.13，安装时勾选加入 PATH。进入存放“参考源码”的文件夹。
+
+终端命令
+
+py -3.13 --version
+mkdir SerenPawPractice
+cd SerenPawPractice
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+终端出现 (.venv) 后，后续 Python 命令直接使用 py。新开终端要重新进入项目并激活。
+
+如果激活时提示禁止运行脚本，先执行下面这条命令，再重新激活。它只影响当前终端。
+
+终端命令
+
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+
+文件  requirements.txt
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+Django==5.2.19
+Pillow>=11,<13
+代码结束
+
+终端命令
+
+py -m pip install -r requirements.txt
+py --version
+
+检查：版本为 Python 3.13.x，依赖安装没有报错。
+
+
+02 新建项目
+
+终端命令
+
+py -m django startproject config .
+
+生成 manage.py 和 config 文件夹。manage.py 用来启动服务、检查配置、创建数据表。
+
+
+03 创建 shop App
+
+终端命令
+
+py manage.py startapp shop
+
+生成 shop App。数据表、业务函数、模板和商品素材都放在这个 App 中。
+
+自动生成的 migrations、asgi.py、wsgi.py 保持原样。它们属于 Django 框架文件，不需要照着手写类。
+
+
+文件  shop/apps.py
+
+操作  替换全部内容
+
+代码开始
+from django.apps import AppConfig
+
+
+class ShopConfig(AppConfig):
+    default_auto_field = 'django.db.models.BigAutoField'
+    name = 'shop'
+
+    verbose_name = "宠物零食"
+代码结束
+
+verbose_name 设置后台的中文模块名称，name 仍使用 shop，不改代码里的 App 名。
+
+
+04 配置 settings.py
+
+终端命令
+
+mkdir static
+mkdir templates
+
+文件  config/settings.py
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+from pathlib import Path
+
+# 项目根目录，数据库和文件路径都从这里计算。
+BASE_DIR = Path(__file__).resolve().parent.parent
+SECRET_KEY = "django-insecure-serenpaw-simple-local-demo"
+DEBUG = True
+ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
+
+# Django 内置功能与 shop 业务模块。
+INSTALLED_APPS = [
+    "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
+    "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
+    "shop",
+]
+# 每次请求经过这些组件，处理会话、登录身份和表单保护。
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+ROOT_URLCONF = "config.urls"
+WSGI_APPLICATION = "config.wsgi.application"
+# DIRS 查公共模板，APP_DIRS 查 shop/templates。
+TEMPLATES = [{
+    "BACKEND": "django.template.backends.django.DjangoTemplates",
+    "DIRS": [BASE_DIR / "templates"],
+    "APP_DIRS": True,
+    "OPTIONS": {"context_processors": [
+        "django.template.context_processors.request",
+        "django.contrib.auth.context_processors.auth",
+        "django.contrib.messages.context_processors.messages",
+    ]},
+}]
+# SQLite 用一个本地文件保存数据。
+DATABASES = {"default": {
+    "ENGINE": "django.db.backends.sqlite3",
+    "NAME": BASE_DIR / "db.sqlite3",
+}}
+LANGUAGE_CODE = "zh-hans"
+TIME_ZONE = "Asia/Hong_Kong"
+USE_TZ = True
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# 模板、CSS、图片的位置在开始写页面前配好。
+STATIC_URL = "/static/"
+STATICFILES_DIRS = [BASE_DIR / "static"]
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+# 下方使用路由名称，Django 会自动找到对应网址。
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "home"
+LOGOUT_REDIRECT_URL = "home"
+代码结束
+
+BASE_DIR 是项目目录。INSTALLED_APPS 注册 shop。TEMPLATES 配置模板位置，STATIC_URL 和 STATICFILES_DIRS 配置 CSS、图片位置。SQLite 把数据放进 db.sqlite3。
+
+不使用自定义过期中间件；第14节在订单列表函数中判断是否超过15分钟。
+
+
+05 写第一个视图
+
+文件  shop/views.py
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+from django.shortcuts import render
+
+
+def home(request):
+    return render(request, "shop/home.html")  # 将 HTML 页面返回给浏览器
+代码结束
+
+request 表示本次访问，render 负责显示模板。这里只使用普通函数。
+
+
+06 配置路由
+
+文件  shop/urls.py
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+from django.urls import path
+from . import views
+
+urlpatterns = [
+    path("", views.home, name="home"),
+]
+代码结束
+
+文件  config/urls.py
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+from django.conf import settings
+from django.conf.urls.static import static
+from django.contrib import admin
+from django.urls import include, path
+
+urlpatterns = [
+    path("admin/", admin.site.urls),
+    path("", include("shop.urls")),
+] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+代码结束
+
+浏览器访问首页后，config/urls.py 转给 shop/urls.py，再调用 views.home。name 是路由名字，模板中的 url 和 Python 中的 redirect 会用到。
+
+
+07 写公共模板、首页和 CSS
+
+终端命令
+
+mkdir shop\templates\shop
+mkdir shop\static
+Copy-Item -Recurse ..\参考源码\shop\static\shop .\shop\static\
+
+复制 Bootstrap、许可文件、首页图片和 treats 里的10张商品图。商品图为640×427的WebP，合计约321KB，不需要自己重新生成。下面自己写公共模板和 CSS。
+
+文件  shop/templates/shop/base.html
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+{% load static %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>手工宠物零食预订</title>
+  <link rel="stylesheet" href="{% static 'shop/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'shop/style.css' %}?v=3">
+</head>
+<body>
+  <!-- 所有页面共用的导航 -->
+  <header>
+    <nav class="container">
+      <a class="brand" href="{% url 'home' %}" aria-label="SerenPaw 首页">
+        <img class="brand-icon" src="{% static 'shop/alpaca.svg' %}" alt="羊驼头">
+        <span>SerenPaw</span>
+      </a>
+      <div class="links">
+        <a href="{% url 'home' %}">商品首页</a>
+      </div>
+    </nav>
+  </header>
+  <main class="container">
+    {# 子页面把内容放在这个区域。 #}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="container">
+    <span>手工宠物零食</span>
+    <a href="/admin/">商家后台</a>
+  </footer>
+</body>
+</html>
+代码结束
+
+文件  shop/templates/shop/home.html
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+{% extends "shop/base.html" %}
+{% load static %}
+{% block content %}
+<section class="hero">
+  <div>
+    <p class="eyebrow">手工制作</p>
+    <h1>小小零食。<br>满满关爱。</h1>
+    <p>小批量手工制作，给爱宠多一份关爱。下单前先建立宠物档案，检查是否含有已登记的过敏原。</p>
+    <a class="btn btn-primary" href="#treats">选购零食</a>
+  </div>
+  <img src="{% static 'shop/hero.webp' %}" alt="猫狗与手工宠物零食">
+</section>
+
+<h2 id="treats">用心制作，让爱宠开心</h2>
+<p class="muted">接受预订 · 到店自提</p>
+<p>完成数据库设置后，商品会显示在这里。</p>
+{% endblock %}
+代码结束
+
+文件  shop/static/shop/style.css
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+/* 页面共用颜色和间距 */
+body { background: #f8f9f4; color: #243326; font-family: Arial, sans-serif; }
+a { color: #284d39; text-underline-offset: 3px; }
+header { background: white; border-bottom: 1px solid #dde4d8; }
+nav, .links, footer { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+nav { justify-content: space-between; padding: 18px 12px; }
+.brand { display: inline-flex; align-items: center; gap: 8px; font: bold 28px Georgia, serif; text-decoration: none; white-space: nowrap; }
+/* 羊驼头与品牌文字并排显示。 */
+.brand-icon { width: 36px; height: 40px; object-fit: contain; flex-shrink: 0; }
+.links a { text-decoration: none; }
+.links form { margin: 0; }
+.text-button { background: none; border: 0; padding: 0; color: #284d39; }
+main { min-height: 75vh; padding-top: 32px; padding-bottom: 48px; }
+footer { justify-content: space-between; padding: 24px 12px; border-top: 1px solid #dde4d8; }
+h1 { font-weight: 750; margin: 24px 0; }
+h2 { font-size: 28px; font-weight: 700; }
+h3 { font-size: 22px; font-weight: 700; }
+.muted { color: #586657; }
+.eyebrow { color: #34553a; font-size: 14px; font-weight: bold; letter-spacing: 2px; }
+.btn { margin-top: 12px; border-radius: 9px; padding: 10px 16px; }
+.btn-primary { background: #284d39; border-color: #284d39; }
+.btn-primary:hover, .btn-primary:active { background: #193727; border-color: #193727; }
+.btn-outline-primary { color: #284d39; border-color: #284d39; }
+.btn-outline-primary:hover { background: #284d39; border-color: #284d39; }
+
+/* 首页介绍区 */
+.hero { display: grid; grid-template-columns: 1fr 1fr; background: #e6eddf; border-radius: 24px; overflow: hidden; margin-bottom: 40px; }
+.hero > div { padding: 45px; align-self: center; }
+.hero h1 { font-size: clamp(36px, 5vw, 64px); line-height: 1.1; }
+.hero p { line-height: 1.7; }
+.hero img { width: 100%; height: 100%; object-fit: cover; }
+
+/* 商品和表单卡片 */
+.product-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.product-card { min-width: 0; background: white; border: 1px solid #dde4d8; border-radius: 16px; overflow: hidden; }
+.product-card > img { width: 100%; aspect-ratio: 16/10; object-fit: cover; }
+.card-body { padding: 22px; }
+/* 标题和原料只显示一行，放不下的部分显示省略号。 */
+.card-body h2, .card-body h3, .product-summary {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.card-body > .btn { display: block; }
+/* 过敏原和订单状态使用相同的标签样式。 */
+.tag { display: inline-block; background: #e7eee5; color: #284d39; padding: 4px 10px; border-radius: 16px; font-size: 14px; }
+.two-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+.panel { padding: 26px; background: white; border: 1px solid #dde4d8; border-radius: 16px; }
+.form-panel { max-width: 560px; }
+.detail-photo { width: 100%; border-radius: 12px; margin-bottom: 20px; }
+label { display: block; font-weight: bold; margin-bottom: 6px; }
+input:not([type="hidden"], [type="checkbox"]), select { width: 100%; border: 1px solid #adb9a7; border-radius: 7px; padding: 10px; }
+#id_allergies label { font-weight: normal; }
+.errorlist { color: #9a2525; }
+.allergy-warning { background: #fbe6e1; color: #8b2920; padding: 14px; border-radius: 8px; margin-top: 20px; }
+.match-note { background: #edf3e8; color: #284d39; padding: 12px; border-radius: 8px; margin-top: 16px; }
+.pet-record { border-bottom: 1px solid #dde4d8; padding: 12px 0; }
+.order { margin-bottom: 20px; }
+.order-heading, .order-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.order-row { border-bottom: 1px solid #dde4d8; padding: 12px 0; }
+/* 较窄屏幕减少列数，手机改成单列。 */
+@media (max-width: 850px) {
+  .product-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 650px) {
+  .hero, .product-grid, .two-columns { grid-template-columns: 1fr; }
+  .hero > div { padding: 26px; }
+  .hero img { max-height: 280px; }
+  nav, .links { gap: 16px; }
+}
+代码结束
+
+base.html 放导航、CSS 和页脚，子页面用 extends 继承它。block content 是每个页面自己的内容。
+
+卡片标题的 nowrap 保持一行，overflow 隐藏超出部分，text-overflow 显示省略号。title 属性让鼠标悬停时可以看完整文字。CSS 链接的 ?v=3 帮助浏览器重新加载样式。
+
+
+08 启动第一个页面
+
+终端命令
+
+py manage.py check
+py manage.py runserver 127.0.0.1:8002
+
+浏览器打开 http://127.0.0.1:8002/，应看到绿色首页和首页图片。尚未迁移的提示在下一节处理。
+
+按 Ctrl+C 停止服务，继续建表。
+
+
+09 设计数据表并建表
+
+数据关系图
+
+User 1 ── N Pet
+User 1 ── N Address
+User 1 ── N Order
+Pet 1 ── N Order
+Order 1 ── N OrderItem
+Product 1 ── N OrderItem
+Pet N ── N Allergen
+Product N ── N Allergen
+
+User 加6个业务模型，共7个模型；两组多对多关系由 Django 自动创建中间表。
+
+Order.address 直接保存当次地址文字，之后改常用地址不会改动旧订单。OrderItem.price 保留下单时的单价。
+
+文件  shop/models.py
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+from datetime import timedelta
+
+from django.conf import settings
+from django.db import models
+from django.utils import timezone
+
+
+class Allergen(models.Model):
+    # 商品和宠物共用这些过敏原。
+    name = models.CharField(verbose_name="名称", max_length=40, unique=True)
+
+    class Meta:
+        verbose_name = "过敏原"
+        verbose_name_plural = verbose_name
+
+    def __str__(self):
+        return self.name
+
+
+# 一只宠物属于一个账号，可以关联多个过敏原。
+class Pet(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="主人", on_delete=models.CASCADE)  # 宠物主人
+    name = models.CharField(verbose_name="宠物名字", max_length=60)
+    species = models.CharField(verbose_name="宠物类型", max_length=3, choices=[("cat", "猫"), ("dog", "狗")])
+    allergies = models.ManyToManyField(Allergen, verbose_name="过敏原", blank=True)  # 选择多个过敏原
+
+    class Meta:
+        verbose_name = "宠物档案"
+        verbose_name_plural = verbose_name
+
+    def __str__(self):
+        return self.name
+
+
+# 商品可选择多个过敏原，与宠物使用同一张标签表。
+class Product(models.Model):
+    name = models.CharField(verbose_name="商品名称", max_length=100)
+    species = models.CharField(verbose_name="适用宠物",
+        max_length=4, default="both",
+        choices=[("cat", "猫"), ("dog", "狗"), ("both", "猫狗通用")],
+    )  # 猫狗通用商品会同时出现在两个分类页
+    # 金额固定保留两位小数。
+    price = models.DecimalField(verbose_name="单价", max_digits=8, decimal_places=2)
+    stock = models.PositiveIntegerField(verbose_name="可预订数量", default=0)  # 可预订的数量
+    ingredients = models.CharField(verbose_name="原料", max_length=200)
+    allergens = models.ManyToManyField(Allergen, verbose_name="过敏原", blank=True)  # 选择商品包含的过敏原
+    preparation_days = models.PositiveSmallIntegerField(verbose_name="制作天数", default=2)  # 制作天数，0 表示当天
+    # 数据库保存图片路径，图片文件放在 media/products。
+    image = models.ImageField(verbose_name="商品图片", upload_to="products/", blank=True)
+
+    class Meta:
+        verbose_name = "商品"
+        verbose_name_plural = verbose_name
+
+    def __str__(self):
+        return self.name
+
+
+# 常用地址属于用户，按添加顺序显示，第一条就是默认地址。
+class Address(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="所属用户", on_delete=models.CASCADE)
+    text = models.CharField(verbose_name="详细地址", max_length=255)  # 一整行地址，不拆分省市区
+
+    class Meta:
+        verbose_name = "常用地址"
+        verbose_name_plural = verbose_name
+
+    def __str__(self):
+        return self.text
+
+
+# 订单保存用户、宠物、金额和两种互相独立的状态。
+class Order(models.Model):
+    # 左边是 Python 名称，中间存数据库，右边显示到页面。
+    class Status(models.TextChoices):
+        PENDING = "pending", "待制作"
+        READY = "ready", "可取货"
+        COMPLETED = "completed", "已完成"
+        EXPIRED = "expired", "已过期"
+
+    # 付款方式与制作状态分开选择。
+    class Payment(models.TextChoices):
+        OFFLINE = "offline", "取货时付款"
+        ONLINE = "online", "线上付款（模拟）"
+
+    # 使用 Django 自带用户表，不额外创建账号模型。
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="顾客", on_delete=models.PROTECT)  # 这张订单属于哪个用户
+    pet = models.ForeignKey(Pet, verbose_name="宠物", on_delete=models.PROTECT)  # 这张订单为哪只宠物购买
+    phone = models.CharField(verbose_name="联系电话", max_length=80)  # 顾客联系电话
+    address = models.CharField(verbose_name="订单地址", max_length=255, blank=True, default="")  # 保留下单时的地址，旧订单可以为空
+    status = models.CharField(verbose_name="制作状态", max_length=10, choices=Status.choices, default=Status.PENDING)  # 制作状态，默认待制作
+    # 下单时计算并保存总价，之后商品调价不会改动这个金额。
+    total = models.DecimalField(verbose_name="订单金额", max_digits=10, decimal_places=2)  # 下单时的总金额
+    expected_date = models.DateField(verbose_name="预计备妥日期", )  # 预计备妥日期
+    # 创建订单时自动填写下单时间。
+    created_at = models.DateTimeField(verbose_name="下单时间", auto_now_add=True)  # 创建订单时自动记录时间
+    payment_method = models.CharField(verbose_name="付款方式", max_length=7, choices=Payment.choices)  # 线下付款或线上演示付款
+    is_paid = models.BooleanField(verbose_name="是否付款", default=False)  # 是否付款，默认未付款
+
+    @property
+    def payment_deadline(self):
+        return self.created_at + timedelta(minutes=15)  # 线上订单的付款截止时间
+
+    @property
+    def can_pay(self):
+        # 页面显示按钮和后端确认付款使用同一个条件。
+        return (
+            self.payment_method == self.Payment.ONLINE
+            and not self.is_paid
+            and self.status in [self.Status.PENDING, self.Status.READY]
+            and timezone.now() < self.payment_deadline
+        )
+
+    # 订单列表默认按时间倒序，最新的排在前面。
+    class Meta:
+        verbose_name = "订单"
+        verbose_name_plural = verbose_name
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"订单 #{self.pk}"
+
+
+class OrderItem(models.Model):
+    # 保存下单时的单价，之后商品调价不影响本单。
+    order = models.ForeignKey(Order, verbose_name="所属订单", on_delete=models.CASCADE, related_name="items")  # 这条明细属于哪张订单
+    product = models.ForeignKey(Product, verbose_name="商品", on_delete=models.PROTECT)  # 购买的商品
+    qty = models.PositiveIntegerField(verbose_name="数量", )  # 购买数量
+    # 金额固定保留两位小数。
+    price = models.DecimalField(verbose_name="下单单价", max_digits=8, decimal_places=2)
+
+    # 让 subtotal 像字段一样读取；计算结果不另外存入数据库。
+    class Meta:
+        verbose_name = "订单明细"
+        verbose_name_plural = verbose_name
+
+    @property
+    def subtotal(self):
+        return self.price * self.qty
+代码结束
+
+终端命令
+
+py manage.py check
+py manage.py makemigrations shop
+py manage.py migrate
+
+ForeignKey 表示一对多，ManyToManyField 表示多对多。choices 给下拉框提供中文选项，default 是默认值。verbose_name 和 Meta 中的显示名称用于中文后台，不改变数据库字段名。
+
+@property 让计算结果像字段一样读取，例如 order.can_pay；不会新增数据表字段。payment_deadline 是下单时间加15分钟。Django 的模型类和 Meta 配置类是框架需要的，业务页面不写类。
+
+
+10 配置后台和演示数据
+
+文件  shop/admin.py
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+from django.contrib import admin
+from .models import Address, Allergen, Order, Pet, Product
+
+admin.site.site_header = "宠物零食商家后台"
+admin.site.site_title = "商家后台"
+admin.site.index_title = "管理首页"
+
+
+class ProductAdmin(admin.ModelAdmin):
+    list_display = ["name", "species", "price", "stock"]
+    list_filter = ["species"]
+
+
+class OrderAdmin(admin.ModelAdmin):
+    list_display = ["number", "user", "pet", "total", "is_paid", "status"]
+    list_editable = ["is_paid", "status"]  # 列表直接改制作状态和付款标记
+
+    @admin.display(description="订单编号")
+    def number(self, order):
+        return order.pk
+
+
+admin.site.register(Product, ProductAdmin)
+admin.site.register(Order, OrderAdmin)
+admin.site.register([Allergen, Pet, Address])
+代码结束
+
+文件  seed.py
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+import os
+from pathlib import Path
+import django
+
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+django.setup()  # 独立脚本先加载 Django 配置
+
+from django.contrib.auth.models import User
+from django.core.files import File
+from shop.models import Allergen, Product
+
+user, created = User.objects.get_or_create(
+    username="demo-merchant", defaults={"is_staff": True, "is_superuser": True},
+)
+if created:  # 已有商家不重置密码
+    user.set_password("SerenPaw-Demo!2026")
+    user.save()
+
+samples = [
+    ("三文鱼冻干", "三文鱼", "鱼类", "68.00", 12, 3, "salmon.webp", "both"),
+    ("低温烘干鸡肉", "鸡胸肉", "鸡肉", "58.00", 8, 2, "chicken-strips.webp", "both"),
+    ("南瓜燕麦棒", "南瓜、燕麦", "谷物", "48.00", 16, 0, "pumpkin-oat-sticks.webp", "dog"),
+    ("猫咪三文鱼小粒", "三文鱼", "鱼类", "45.00", 10, 2, "salmon-cat-bites.webp", "cat"),
+    ("狗狗鸡肉条", "鸡胸肉", "鸡肉", "52.00", 10, 2, "chicken-dog-strips.webp", "dog"),
+    ("牛肉干", "牛肉", "牛肉", "62.00", 10, 2, "beef-jerky.webp", "dog"),
+]
+for name, ingredients, label, price, stock, days, filename, species in samples:
+    allergen, created = Allergen.objects.get_or_create(name=label)
+    product, added = Product.objects.get_or_create(name=name, defaults={
+        "ingredients": ingredients, "price": price, "stock": stock,
+        "preparation_days": days, "species": species,
+    })  # 已有商品不重置价格和库存
+    if added:
+        product.allergens.add(allergen)
+    if not product.image:  # 只为没有图片的商品复制素材
+        path = Path(__file__).parent / "shop/static/shop/treats" / filename
+        with path.open("rb") as source:
+            product.image.save(filename, File(source))
+print("演示数据已准备，商家账号：demo-merchant，密码：SerenPaw-Demo!2026")
+代码结束
+
+终端命令
+
+py manage.py check
+py seed.py
+
+seed.py 是普通顺序脚本，不再创建 management/commands，也没有 --refresh-images 参数。已有商家不会重置密码，已有商品不会重置库存、价格或图片。
+
+get_or_create 返回“记录、是否新建”两个值。with path.open 打开素材，File 交给 Django 保存。User.create_user 或 set_password 会处理密码，不手写密码加密。
+
+后台地址：http://127.0.0.1:8002/admin/
+
+商家账号：demo-merchant；密码：SerenPaw-Demo!2026。
+
+文件  shop/views.py
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+from django.shortcuts import render
+from .models import Product
+
+
+def home(request):
+    products = Product.objects.order_by("id")[:6]  # 首页只取前 6 件商品
+    return render(request, "shop/home.html", {"products": products})
+代码结束
+
+文件  shop/templates/shop/home.html
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+{% extends "shop/base.html" %}
+{% load static %}
+{% block content %}
+<section class="hero">
+  <div>
+    <p class="eyebrow">手工制作</p>
+    <h1>小小零食。<br>满满关爱。</h1>
+    <p>小批量手工制作，给爱宠多一份关爱。下单前先建立宠物档案，检查是否含有已登记的过敏原。</p>
+    <a class="btn btn-primary" href="#treats">选购零食</a>
+  </div>
+  <img src="{% static 'shop/hero.webp' %}" alt="猫狗与手工宠物零食">
+</section>
+
+<h2 id="treats">用心制作，让爱宠开心</h2>
+<p class="muted">接受预订 · 到店自提</p>
+<div class="product-grid">
+  {# 每个商品显示一张卡片。 #}
+  {% for product in products %}
+    <article class="product-card">
+      {% if product.image %}
+        <img src="{{ product.image.url }}" alt="{{ product.name }}">
+      {% endif %}
+      <div class="card-body">
+        <p class="eyebrow">可预订 {{ product.stock }} 份</p>
+        <h3 title="{{ product.name }}">{{ product.name }}</h3>
+        <span class="tag">{{ product.get_species_display }}</span>
+        <p class="product-summary" title="{{ product.ingredients }}">{{ product.ingredients }}</p>
+        <p class="muted">制作时间：{{ product.preparation_days }} 天</p>
+        <p>过敏原：
+          {% for allergen in product.allergens.all %}
+            <span class="tag">{{ allergen.name }}</span>
+          {% empty %}
+            未登记
+          {% endfor %}
+        </p>
+        <strong>{{ product.price }} 元</strong>
+        {% if product.stock %}
+          <a class="btn btn-primary" href="#">查看并预订</a>
+        {% else %}
+          <span class="muted">已售罄</span>
+        {% endif %}
+      </div>
+    </article>
+  {% empty %}
+    <p>暂时没有可预订的商品。</p>
+  {% endfor %}
+</div>
+{% endblock %}
+代码结束
+
+首页只取前6条商品。此时先看商品展示，第13节再接上详情页链接。
+
+
+11 写注册、登录和退出
+
+文件  shop/accounts.py
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+from django.contrib.auth import authenticate, login, logout  # 使用 Django 处理密码和登录状态
+from django.contrib.auth.models import User
+from django.shortcuts import redirect, render
+
+
+def register(request):
+    error = ""
+    if request.method == "POST":
+        username = request.POST.get("username", "").strip()  # 电邮只是标签，内容仍存入 username
+        password = request.POST.get("password", "").strip()
+        confirm = request.POST.get("confirm_password", "").strip()
+        if not username or not password or not confirm:
+            error = "请填写所有必填内容。"
+        elif len(username) > 150:
+            error = "账号不能超过150个字符。"
+        elif User.objects.filter(username=username).exists():
+            error = "此邮箱已注册。"
+        elif password != confirm:
+            error = "两次输入的密码不一致。"
+        else:
+            user = User.objects.create_user(username=username, password=password)  # 创建并保存账号
+            login(request, user)
+            return redirect("home")
+    return render(request, "shop/register.html", {"error": error, "data": request.POST})
+
+
+def sign_in(request):
+    error = ""
+    if request.method == "POST":
+        username = request.POST.get("username", "").strip()
+        password = request.POST.get("password", "").strip()
+        user = authenticate(request, username=username, password=password)  # 核对账号和密码
+        if user is None:
+            error = "邮箱或密码不正确。"
+        else:
+            login(request, user)
+            return redirect("home")
+    return render(request, "shop/login.html", {"error": error, "data": request.POST})
+
+
+def sign_out(request):
+    if request.method == "POST":  # 点击退出按钮才注销
+        logout(request)
+    return redirect("home")
+代码结束
+
+文件  config/urls.py
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+from django.conf import settings
+from django.conf.urls.static import static
+from django.contrib import admin
+from django.urls import include, path
+from shop import accounts  # 登录和退出使用普通函数
+
+urlpatterns = [
+    path("admin/", admin.site.urls),
+    path("login/", accounts.sign_in, name="login"),
+    path("logout/", accounts.sign_out, name="logout"),
+    path("", include("shop.urls")),
+] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+代码结束
+
+文件  shop/urls.py
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+from django.urls import path
+from . import accounts, views
+
+urlpatterns = [
+    path("", views.home, name="home"),
+    path("register/", accounts.register, name="register"),
+]
+代码结束
+
+文件  shop/templates/shop/register.html
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+{% extends "shop/base.html" %}
+{% block content %}
+<h1>注册账号</h1>
+<form method="post" class="panel form-panel">
+  {% csrf_token %}
+  {% if error %}<p class="errorlist">{{ error }}</p>{% endif %}
+  <!-- name 是提交给 Python 的字段名，label 是页面显示文字。 -->
+  <p>
+    <label for="username">邮箱：</label>
+    <input type="text" name="username" id="username" value="{{ data.username }}" maxlength="150" required>
+  </p>
+  <p>
+    <label for="password">密码：</label>
+    <input type="password" name="password" id="password" required>
+  </p>
+  <p>
+    <label for="confirm_password">确认密码：</label>
+    <input type="password" name="confirm_password" id="confirm_password" required>
+  </p>
+  <button class="btn btn-primary">注册账号</button>
+</form>
+{% endblock %}
+代码结束
+
+文件  shop/templates/shop/login.html
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+{% extends "shop/base.html" %}
+{% block content %}
+<h1>欢迎登录</h1>
+<form method="post" class="panel form-panel">
+  {% csrf_token %}
+  {% if error %}<p class="errorlist">{{ error }}</p>{% endif %}
+  <!-- name 是提交给 Python 的字段名，label 是页面显示文字。 -->
+  <p>
+    <label for="username">邮箱：</label>
+    <input type="text" name="username" id="username" value="{{ data.username }}" maxlength="150" required>
+  </p>
+  <p>
+    <label for="password">密码：</label>
+    <input type="password" name="password" id="password" required>
+  </p>
+  <button class="btn btn-primary">登录</button>
+  <a href="{% url 'register' %}">注册账号</a>
+</form>
+{% endblock %}
+代码结束
+
+文件  shop/templates/shop/base.html
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+{% load static %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>手工宠物零食预订</title>
+  <link rel="stylesheet" href="{% static 'shop/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'shop/style.css' %}?v=3">
+</head>
+<body>
+  <!-- 所有页面共用的导航 -->
+  <header>
+    <nav class="container">
+      <a class="brand" href="{% url 'home' %}" aria-label="SerenPaw 首页">
+        <img class="brand-icon" src="{% static 'shop/alpaca.svg' %}" alt="羊驼头">
+        <span>SerenPaw</span>
+      </a>
+      <div class="links">
+        <a href="{% url 'home' %}">商品首页</a>
+        {% if user.is_authenticated %}
+          <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button class="text-button">退出登录</button>
+          </form>
+        {% else %}
+          <a href="{% url 'login' %}">登录</a>
+          <a href="{% url 'register' %}">注册账号</a>
+        {% endif %}
+      </div>
+    </nav>
+  </header>
+  <main class="container">
+    {# 子页面把内容放在这个区域。 #}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="container">
+    <span>手工宠物零食</span>
+    <a href="/admin/">商家后台</a>
+  </footer>
+</body>
+</html>
+代码结束
+
+终端命令
+
+py manage.py check
+
+注册和登录怎么读
+
+- POST 是提交，request.POST.get 取输入，strip 去掉前后空格；GET 只显示输入框。
+- 注册依次检查非空、账号重复、两次密码一致；页面写 邮箱，内部存进 User.username。
+- authenticate 核对密码，login 记录登录状态，logout 退出；登录成功后统一回首页。
+- HTML 的 name 要和 Python 读取的字段名一致；这里直接写 input，不用 Form 类。
+- 验收：注册后回到首页，退出后能再次登录。
+
+
+12 写宠物档案和删除
+
+文件  shop/views.py
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import get_object_or_404, redirect, render
+from .models import Allergen, Order, Pet, Product
+
+
+def home(request):
+    products = Product.objects.order_by("id")[:6]  # 首页只取前 6 件商品
+    return render(request, "shop/home.html", {"products": products})
+
+
+@login_required
+def pets(request):
+    if request.method == "POST":
+        name = request.POST.get("name", "").strip()
+        species = request.POST.get("species", "")
+        if name and len(name) <= 60 and species in ["cat", "dog"]:
+            pet = Pet.objects.create(owner=request.user, name=name, species=species)
+            allergies = Allergen.objects.filter(pk__in=request.POST.getlist("allergies"))
+            pet.allergies.set(allergies)  # 保存勾选的过敏原
+            return redirect("pets")
+        messages.error(request, "请填写宠物名字（最多60个字符），并选择猫或狗。")
+    return render(request, "shop/pets.html", {
+        "pets": Pet.objects.filter(owner=request.user),
+        "allergens": Allergen.objects.all(), "data": request.POST,
+    })
+
+
+@login_required
+def delete_pet(request, pk):
+    pet = get_object_or_404(Pet, pk=pk, owner=request.user)
+    if request.method == "POST":
+        if Order.objects.filter(pet=pet).exists():
+            messages.error(request, "此宠物已有订单，不能删除。")
+        else:
+            pet.delete()
+            messages.success(request, "宠物已删除。")
+    return redirect("pets")
+代码结束
+
+文件  shop/urls.py
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+from django.urls import path
+from . import accounts, views
+
+urlpatterns = [
+    path("", views.home, name="home"),
+    path("register/", accounts.register, name="register"),
+    path("pets/", views.pets, name="pets"),
+    path("pets/<int:pk>/delete/", views.delete_pet, name="delete_pet"),
+]
+代码结束
+
+文件  shop/templates/shop/pets.html
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+{% extends "shop/base.html" %}
+{% block content %}
+<h1>宠物档案</h1>
+{% for message in messages %}
+  <p class="match-note">{{ message }}</p>
+{% endfor %}
+<div class="two-columns">
+  <form method="post" class="panel">
+    {% csrf_token %}
+    <p>
+      <label for="name">宠物名字：</label>
+      <input type="text" name="name" id="name" value="{{ data.name }}" maxlength="60" required>
+    </p>
+    <p>
+      <label for="species">宠物类型：</label>
+      <select name="species" id="species">
+        <option value="cat">猫</option>
+        <option value="dog" {% if data.species == "dog" %}selected{% endif %}>狗</option>
+      </select>
+    </p>
+    <label>过敏原：</label>
+    <div id="id_allergies">
+      {% for allergen in allergens %}
+        <div><label>
+          <input type="checkbox" name="allergies" value="{{ allergen.pk }}"> {{ allergen.name }}
+        </label></div>
+      {% endfor %}
+    </div>
+    <button class="btn btn-primary">保存宠物</button>
+  </form>
+  <section class="panel">
+    <h2>我的宠物</h2>
+    {% for pet in pets %}
+      <div class="pet-record">
+        <strong>{{ pet.name }}</strong> · {{ pet.get_species_display }}
+        <p class="muted">过敏原：
+          {% for allergen in pet.allergies.all %}
+            {{ allergen.name }}
+          {% empty %}
+            未登记
+          {% endfor %}
+        </p>
+        {# 删除使用 POST，避免只是打开网址就误删。 #}
+        <form method="post" action="{% url 'delete_pet' pet.pk %}">
+          {% csrf_token %}
+          <button class="btn btn-outline-danger">删除宠物</button>
+        </form>
+      </div>
+    {% empty %}
+      <p>暂时没有宠物档案，请先添加宠物。</p>
+    {% endfor %}
+    <a href="{% url 'home' %}">选购零食</a>
+  </section>
+</div>
+{% endblock %}
+代码结束
+
+文件  shop/templates/shop/base.html
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+{% load static %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>手工宠物零食预订</title>
+  <link rel="stylesheet" href="{% static 'shop/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'shop/style.css' %}?v=3">
+</head>
+<body>
+  <!-- 所有页面共用的导航 -->
+  <header>
+    <nav class="container">
+      <a class="brand" href="{% url 'home' %}" aria-label="SerenPaw 首页">
+        <img class="brand-icon" src="{% static 'shop/alpaca.svg' %}" alt="羊驼头">
+        <span>SerenPaw</span>
+      </a>
+      <div class="links">
+        <a href="{% url 'home' %}">商品首页</a>
+        <a href="{% url 'pets' %}">宠物档案</a>
+        {% if user.is_authenticated %}
+          <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button class="text-button">退出登录</button>
+          </form>
+        {% else %}
+          <a href="{% url 'login' %}">登录</a>
+          <a href="{% url 'register' %}">注册账号</a>
+        {% endif %}
+      </div>
+    </nav>
+  </header>
+  <main class="container">
+    {# 子页面把内容放在这个区域。 #}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="container">
+    <span>手工宠物零食</span>
+    <a href="/admin/">商家后台</a>
+  </footer>
+</body>
+</html>
+代码结束
+
+终端命令
+
+py manage.py check
+
+新增宠物先创建 Pet，再用 allergies.set 保存勾选的过敏原。getlist 读取多个复选框的值。
+
+login_required 是 Django 自带的登录检查，不是自己写的装饰器。owner=request.user 限制只能操作自己的宠物。
+
+删除使用 POST；已经有关联订单时显示提示并保留宠物。新增一只 麻糬，勾选 鱼类，保存后列表应显示这条记录。
+
+
+13 写商品分类、分页和选购
+
+文件  shop/forms.py
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+from .models import Address  # 用来核对所选地址是否属于当前用户
+
+
+def allergy_matches(pet, product):
+    matches = []
+    if pet:
+        for allergen in product.allergens.all():
+            if allergen in pet.allergies.all():  # 商品与宠物使用同一个过敏原
+                matches.append(allergen.name)
+    return matches
+
+
+def order_error(data, product, user):
+    qty = data.get("qty", "")
+    if not qty.isdecimal() or int(qty) < 1:
+        return "请输入大于零的购买数量。"
+    if int(qty) > product.stock:
+        return "库存不足。"
+    if not data.get("phone", "").strip():
+        return "请填写联系电话。"
+    if not data.get("new_address", "").strip():
+        address_id = data.get("address", "")
+        if not address_id.isdecimal() or not Address.objects.filter(pk=address_id, owner=user).exists():
+            return "请填写新地址或选择自己的常用地址。"
+    return ""  # 没有错误时返回空文字
+代码结束
+
+forms.py 现在只有两个普通函数：allergy_matches 找共同过敏原，order_error 检查数量、库存、电话和地址。它返回提示文字；空文字表示输入通过。
+
+文件  shop/order_views.py
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+from datetime import timedelta
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from .forms import allergy_matches, order_error
+from .models import Address, Order, OrderItem, Pet, Product
+
+
+def save_order(user, pet, product, data):
+    qty = int(data["qty"])  # 数量已经检查过，可以转成整数
+    new_address = data.get("new_address", "").strip()
+    if new_address:
+        address, created = Address.objects.get_or_create(owner=user, text=new_address)
+    else:
+        address = Address.objects.get(pk=data["address"], owner=user)
+    order = Order.objects.create(
+        user=user, pet=pet, phone=data["phone"].strip(), address=address.text,
+        payment_method=data["payment_method"], total=product.price * qty,
+        expected_date=timezone.localdate() + timedelta(days=product.preparation_days),
+    )  # 保存下单时的地址和总价
+    OrderItem.objects.create(order=order, product=product, qty=qty, price=product.price)
+    Product.objects.filter(pk=product.pk).update(stock=product.stock - qty)  # 正常下单扣库存
+    return order
+
+
+@login_required
+def create_order(request, pk):
+    if request.method != "POST":
+        return redirect("buy", pk=pk)
+    product = get_object_or_404(Product, pk=pk)
+    pet = get_object_or_404(Pet, pk=request.POST.get("pet"), owner=request.user)
+    matches = allergy_matches(pet, product)  # 比较所选宠物与商品的过敏原
+    if matches:
+        message = f"{pet.name}对{'、'.join(matches)}过敏。"
+    else:
+        message = order_error(request.POST, product, request.user)
+    if message:
+        return render(request, "shop/error.html", {"message": message, "product": product})
+    order = save_order(request.user, pet, product, request.POST)
+    if order.payment_method == "online":
+        return redirect("pay", pk=order.pk)
+    return redirect("orders")
+
+
+@login_required
+def orders(request):
+    order_list = Order.objects.filter(user=request.user)  # 只检查和显示自己的订单
+    for order in order_list:
+        if order.payment_method == "online" and not order.is_paid:
+            if timezone.now() >= order.payment_deadline:
+                order.status = "expired"  # 只改内存用于显示，不保存、不退库存
+    return render(request, "shop/orders.html", {"orders": order_list})
+
+
+@login_required
+def payment(request, pk):
+    order = get_object_or_404(Order, pk=pk, user=request.user)
+    if request.method == "POST":
+        if order.can_pay:  # 过期、已付和线下订单不能在此付款
+            order.is_paid = True
+            order.save()
+        return redirect("orders")
+    return render(request, "shop/payment.html", {"order": order})
+代码结束
+
+订单函数先放好，供商品表单提交使用。此时先不点击 提交预订，第14节补完订单和付款模板后再测试下单。
+
+save_order 先选地址，再保存订单和明细，最后扣库存。objects.create 表示创建并保存一条记录。代码按正常操作顺序执行，不使用 transaction.atomic。
+
+文件  shop/views.py
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+from datetime import timedelta
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from .forms import allergy_matches
+from .models import Address, Allergen, Order, Pet, Product
+
+
+def home(request):
+    products = Product.objects.order_by("id")[:6]  # 首页只取前 6 件商品
+    return render(request, "shop/home.html", {"products": products})
+
+
+def products(request, species):
+    product_list = Product.objects.filter(species__in=[species, "both"]).order_by("id")
+    pages = Paginator(product_list, 3)  # 猫狗分类每页显示 3 件商品
+    page = pages.get_page(request.GET.get("page"))
+    title = "猫咪零食" if species == "cat" else "狗狗零食"
+    return render(request, "shop/products.html", {"page": page, "title": title})
+
+
+@login_required
+def pets(request):
+    if request.method == "POST":
+        name = request.POST.get("name", "").strip()
+        species = request.POST.get("species", "")
+        if name and len(name) <= 60 and species in ["cat", "dog"]:
+            pet = Pet.objects.create(owner=request.user, name=name, species=species)
+            allergies = Allergen.objects.filter(pk__in=request.POST.getlist("allergies"))
+            pet.allergies.set(allergies)  # 保存勾选的过敏原
+            return redirect("pets")
+        messages.error(request, "请填写宠物名字（最多60个字符），并选择猫或狗。")
+    return render(request, "shop/pets.html", {
+        "pets": Pet.objects.filter(owner=request.user),
+        "allergens": Allergen.objects.all(), "data": request.POST,
+    })
+
+
+@login_required
+def delete_pet(request, pk):
+    pet = get_object_or_404(Pet, pk=pk, owner=request.user)
+    if request.method == "POST":
+        if Order.objects.filter(pet=pet).exists():
+            messages.error(request, "此宠物已有订单，不能删除。")
+        else:
+            pet.delete()
+            messages.success(request, "宠物已删除。")
+    return redirect("pets")
+
+
+@login_required
+def product_detail(request, pk):
+    product = get_object_or_404(Product, pk=pk)
+    pet_list = Pet.objects.filter(owner=request.user)
+    pet = pet_list.first()  # 默认选择第一只宠物
+    if request.GET.get("pet"):
+        pet = get_object_or_404(pet_list, pk=request.GET["pet"])
+    return render(request, "shop/buy.html", {
+        "product": product, "pets": pet_list, "pet": pet,
+        "matches": allergy_matches(pet, product),
+        "addresses": Address.objects.filter(owner=request.user).order_by("id"),
+        "expected_date": timezone.localdate() + timedelta(days=product.preparation_days),
+    })
+代码结束
+
+文件  shop/urls.py
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+from django.urls import path
+from . import accounts, order_views, views
+
+# 每个网址对应一个普通函数。
+urlpatterns = [
+    path("", views.home, name="home"),
+    path("cats/", views.products, {"species": "cat"}, name="cat_products"),
+    path("dogs/", views.products, {"species": "dog"}, name="dog_products"),
+    path("register/", accounts.register, name="register"),
+    path("pets/", views.pets, name="pets"),
+    path("pets/<int:pk>/delete/", views.delete_pet, name="delete_pet"),
+    path("products/<int:pk>/", views.product_detail, name="buy"),
+    path("products/<int:pk>/order/", order_views.create_order, name="create_order"),
+    path("orders/", order_views.orders, name="orders"),
+    path("orders/<int:pk>/pay/", order_views.payment, name="pay"),
+]
+代码结束
+
+文件  shop/templates/shop/products.html
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+{% extends "shop/base.html" %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p class="muted">同时展示适合猫狗食用的通用零食。</p>
+<div class="product-grid">
+  {% for product in page %}
+    <article class="product-card">
+      {% if product.image %}
+        <img src="{{ product.image.url }}" alt="{{ product.name }}">
+      {% endif %}
+      <div class="card-body">
+        <h2 title="{{ product.name }}">{{ product.name }}</h2>
+        <span class="tag">{{ product.get_species_display }}</span>
+        <p class="product-summary" title="{{ product.ingredients }}">{{ product.ingredients }}</p>
+        <p>可预订 {{ product.stock }} 份 · 制作需 {{ product.preparation_days }} 天</p>
+        <p>过敏原：
+          {% for allergen in product.allergens.all %}
+            <span class="tag">{{ allergen.name }}</span>
+          {% empty %}
+            未登记
+          {% endfor %}
+        </p>
+        <strong>{{ product.price }} 元</strong>
+        <a class="btn btn-primary" href="{% url 'buy' product.pk %}">查看并预订</a>
+      </div>
+    </article>
+  {% empty %}
+    <p>暂时没有可预订的商品。</p>
+  {% endfor %}
+</div>
+{# 只在有上一页或下一页时显示对应链接。 #}
+<nav aria-label="商品分页">
+  {% if page.has_previous %}
+    <a class="btn btn-outline-primary" href="?page={{ page.previous_page_number }}">上一页</a>
+  {% endif %}
+  <span>第 {{ page.number }} 页，共 {{ page.paginator.num_pages }} 页</span>
+  {% if page.has_next %}
+    <a class="btn btn-outline-primary" href="?page={{ page.next_page_number }}">下一页</a>
+  {% endif %}
+</nav>
+{% endblock %}
+代码结束
+
+文件  shop/templates/shop/buy.html
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+{% extends "shop/base.html" %}
+{% block content %}
+<a href="{% url 'home' %}">返回商品首页</a>
+<h1>{{ product.name }}</h1>
+<div class="two-columns">
+  <section class="panel">
+    {% if product.image %}
+      <img class="detail-photo" src="{{ product.image.url }}" alt="{{ product.name }}">
+    {% endif %}
+    <p>{{ product.ingredients }}</p>
+    <p>适用宠物 · {{ product.get_species_display }}</p>
+    <p><strong>{{ product.price }} 元</strong> 每份</p>
+    <p>可预订 {{ product.stock }} 份 · 制作需 {{ product.preparation_days }} 天</p>
+    <p>预计备妥日期 · {{ expected_date|date:"Y年n月j日" }}</p>
+    <p class="muted">商家会确认具体取货安排。</p>
+  </section>
+
+  <section class="panel">
+    {% if pet %}
+      <!-- 第一个表单选择宠物并查看过敏提示 -->
+      <form method="get">
+        <label for="pet">选择你的宠物</label>
+        <select name="pet" id="pet">
+          {% for profile in pets %}
+            <option value="{{ profile.pk }}"
+              {% if profile.pk == pet.pk %}selected{% endif %}>
+              {{ profile.name }}
+            </option>
+          {% endfor %}
+        </select>
+        <button class="btn btn-outline-primary">检查过敏原</button>
+      </form>
+
+      {% if matches %}
+        <p class="allergy-warning">
+          此商品含有{{ matches|join:"、" }}，与{{ pet.name }}登记的过敏原匹配。
+        </p>
+      {% else %}
+        <!-- 第二个表单提交这只宠物的订单 -->
+        <p class="match-note">{{ pet.name }}没有登记的过敏原匹配。</p>
+        <form method="post" action="{% url 'create_order' product.pk %}">
+          {% csrf_token %}
+          {# 将当前选中的宠物编号一起提交给后端。 #}
+          <input type="hidden" name="pet" value="{{ pet.pk }}">
+          <p>
+            <label for="qty">购买数量：</label>
+            <input type="number" name="qty" id="qty" value="1" min="1" required>
+          </p>
+          <p>
+            <label for="phone">联系电话：</label>
+            <input type="text" name="phone" id="phone" maxlength="80" required>
+          </p>
+          <!-- 有地址时直接显示列表，第一条自动选中。 -->
+          {% if addresses %}
+            <p>
+              <label for="address">常用地址：</label>
+              <select name="address" id="address">
+                {% for address in addresses %}
+                  <option value="{{ address.pk }}">{{ address.text }}</option>
+                {% endfor %}
+              </select>
+            </p>
+          {% endif %}
+          <p>
+            <label for="new_address">{% if addresses %}新地址：{% else %}地址：{% endif %}</label>
+            <input type="text" name="new_address" id="new_address" maxlength="255" {% if not addresses %}required{% endif %}>
+            {% if addresses %}
+              <span class="helptext">填写后将保存新地址，并用于本次订单。</span>
+            {% else %}
+              <span class="helptext">此地址会保存，方便下次下单使用。</span>
+            {% endif %}
+          </p>
+          <p>
+            <label for="payment_method">付款方式：</label>
+            <select name="payment_method" id="payment_method">
+              <option value="offline">取货时付款</option>
+              <option value="online">线上付款（模拟）</option>
+            </select>
+          </p>
+          {% if product.stock %}
+            <button class="btn btn-primary">提交预订</button>
+          {% else %}
+            <p>已售罄.</p>
+          {% endif %}
+        </form>
+      {% endif %}
+    {% else %}
+      <p>请先建立宠物档案，再下单。</p>
+      <a class="btn btn-primary" href="{% url 'pets' %}">添加宠物档案</a>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+代码结束
+
+文件  shop/templates/shop/error.html
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+{% extends "shop/base.html" %}
+{% block content %}
+<h1>请检查预订信息</h1>
+<section class="panel form-panel">
+  <p class="allergy-warning">{{ message }}</p>
+  <a class="btn btn-primary" href="{% url 'buy' product.pk %}">返回商品详情</a>
+</section>
+{% endblock %}
+代码结束
+
+文件  shop/templates/shop/home.html
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+{% extends "shop/base.html" %}
+{% load static %}
+{% block content %}
+<section class="hero">
+  <div>
+    <p class="eyebrow">手工制作</p>
+    <h1>小小零食。<br>满满关爱。</h1>
+    <p>小批量手工制作，给爱宠多一份关爱。下单前先建立宠物档案，检查是否含有已登记的过敏原。</p>
+    <a class="btn btn-primary" href="#treats">选购零食</a>
+  </div>
+  <img src="{% static 'shop/hero.webp' %}" alt="猫狗与手工宠物零食">
+</section>
+
+<h2 id="treats">用心制作，让爱宠开心</h2>
+<p class="muted">接受预订 · 到店自提</p>
+<div class="product-grid">
+  {# 每个商品显示一张卡片。 #}
+  {% for product in products %}
+    <article class="product-card">
+      {% if product.image %}
+        <img src="{{ product.image.url }}" alt="{{ product.name }}">
+      {% endif %}
+      <div class="card-body">
+        <p class="eyebrow">可预订 {{ product.stock }} 份</p>
+        <h3 title="{{ product.name }}">{{ product.name }}</h3>
+        <span class="tag">{{ product.get_species_display }}</span>
+        <p class="product-summary" title="{{ product.ingredients }}">{{ product.ingredients }}</p>
+        <p class="muted">制作时间：{{ product.preparation_days }} 天</p>
+        <p>过敏原：
+          {% for allergen in product.allergens.all %}
+            <span class="tag">{{ allergen.name }}</span>
+          {% empty %}
+            未登记
+          {% endfor %}
+        </p>
+        <strong>{{ product.price }} 元</strong>
+        {% if product.stock %}
+          <a class="btn btn-primary" href="{% url 'buy' product.pk %}">查看并预订</a>
+        {% else %}
+          <span class="muted">已售罄</span>
+        {% endif %}
+      </div>
+    </article>
+  {% empty %}
+    <p>暂时没有可预订的商品。</p>
+  {% endfor %}
+</div>
+{% endblock %}
+代码结束
+
+文件  shop/templates/shop/base.html
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+{% load static %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>手工宠物零食预订</title>
+  <link rel="stylesheet" href="{% static 'shop/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'shop/style.css' %}?v=3">
+</head>
+<body>
+  <!-- 所有页面共用的导航 -->
+  <header>
+    <nav class="container">
+      <a class="brand" href="{% url 'home' %}" aria-label="SerenPaw 首页">
+        <img class="brand-icon" src="{% static 'shop/alpaca.svg' %}" alt="羊驼头">
+        <span>SerenPaw</span>
+      </a>
+      <div class="links">
+        <a href="{% url 'home' %}">商品首页</a>
+        <a href="{% url 'cat_products' %}">猫咪零食</a>
+        <a href="{% url 'dog_products' %}">狗狗零食</a>
+        <a href="{% url 'pets' %}">宠物档案</a>
+        {% if user.is_authenticated %}
+          <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button class="text-button">退出登录</button>
+          </form>
+        {% else %}
+          <a href="{% url 'login' %}">登录</a>
+          <a href="{% url 'register' %}">注册账号</a>
+        {% endif %}
+      </div>
+    </nav>
+  </header>
+  <main class="container">
+    {# 子页面把内容放在这个区域。 #}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="container">
+    <span>手工宠物零食</span>
+    <a href="/admin/">商家后台</a>
+  </footer>
+</body>
+</html>
+代码结束
+
+终端命令
+
+py manage.py check
+
+商品和地址怎么读
+
+- products 从路由接收 cat 或 dog，both 两个分类都显示；Paginator 每页 3 件。
+- product_detail 负责展示，create_order 负责提交，两件事分开写。
+- 商品和宠物有相同过敏原时显示提醒并隐藏下单表单，后端提交时再检查一次。
+- addresses 只查自己的；有地址显示下拉，没有地址显示必填输入框；填了新地址就优先使用并保存。
+- 下单检查只保留数量、库存、电话、地址四项；数量超过库存时提示 库存不足。
+- 验收：切换 猫/狗、翻页；让 麻糬 对 鱼类 过敏，打开三文鱼商品应出现红色提醒。
+
+
+14 写订单、模拟付款和过期倒计时
+
+文件  shop/templates/shop/orders.html
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+{% extends "shop/base.html" %}
+{% load static %}
+{% block content %}
+<h1>我的订单</h1>
+<p><a href="{% url 'home' %}">商品首页</a></p>
+{% for order in orders %}
+  <section class="panel order">
+    <div class="order-heading">
+      <h2>订单 #{{ order.pk }}</h2>
+      <span class="tag">{{ order.get_status_display }}</span>
+    </div>
+    <p>{{ order.pet.name }} · {{ order.created_at|date:"Y年n月j日 H:i" }}</p>
+    <p>地址： {{ order.address|default:"未填写" }}</p>
+    {% if order.status != "expired" %}
+      <p>预计备妥日期 · {{ order.expected_date|date:"Y年n月j日" }}</p>
+    {% endif %}
+    {# items 是 OrderItem 中 related_name 定义的明细入口。 #}
+    {% for item in order.items.all %}
+      <div class="order-row">
+        <span>{{ item.product.name }} × {{ item.qty }}</span>
+        <span>{{ item.subtotal }} 元</span>
+      </div>
+    {% endfor %}
+    <div class="order-row">
+      <strong>总计</strong>
+      <strong>{{ order.total }} 元</strong>
+    </div>
+    <p>{{ order.get_payment_method_display }}</p>
+    {# 付款结果与上方的制作状态分别显示。 #}
+    {% if order.status == "expired" %}
+      <p class="allergy-warning">付款时间已过，请重新下单。</p>
+    {% elif order.is_paid %}
+      <p class="match-note">已付款</p>
+    {% else %}
+      <p class="muted">未付款</p>
+      {% if order.can_pay %}
+        <p>剩余付款时间 · <strong data-payment-timer
+          data-deadline="{{ order.payment_deadline|date:'c' }}"
+          data-server-now="{% now 'c' %}">15:00</strong></p>
+        <a class="btn btn-primary" href="{% url 'pay' order.pk %}">立即模拟付款</a>
+      {% endif %}
+    {% endif %}
+  </section>
+{% empty %}
+  <p>暂时没有订单。</p>
+{% endfor %}
+<script src="{% static 'shop/payment-timer.js' %}" defer></script>
+{% endblock %}
+代码结束
+
+文件  shop/templates/shop/payment.html
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+{% extends "shop/base.html" %}
+{% load static %}
+{% block content %}
+<h1>模拟付款</h1>
+<section class="panel form-panel">
+  <h2>订单 #{{ order.pk }}</h2>
+  <p>总计： {{ order.total }} 元</p>
+  <p>地址： {{ order.address|default:"未填写" }}</p>
+  <p>这是本地模拟付款，不会实际扣款。</p>
+  {% if order.status == "expired" %}
+    <p class="allergy-warning">此订单已过期，无法继续付款。</p>
+  {% elif order.is_paid %}
+    <p class="match-note">此订单已付款。</p>
+  {% elif order.can_pay %}
+    <p>剩余付款时间 · <strong data-payment-timer
+      data-deadline="{{ order.payment_deadline|date:'c' }}"
+      data-server-now="{% now 'c' %}">15:00</strong></p>
+    {# 确认按钮只提交订单本人的模拟付款请求。 #}
+    <form method="post">
+      {% csrf_token %}
+      <button class="btn btn-primary">确认模拟付款</button>
+    </form>
+  {% elif order.payment_method == "offline" %}
+    <p>请在取货时付款。</p>
+  {% endif %}
+  <p><a href="{% url 'orders' %}">返回我的订单</a></p>
+</section>
+<script src="{% static 'shop/payment-timer.js' %}" defer></script>
+{% endblock %}
+代码结束
+
+文件  shop/static/shop/payment-timer.js
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+// 订单列表和付款页面共用这个倒计时。
+document.querySelectorAll("[data-payment-timer]").forEach(function (timer) {
+  // 用服务器给出的时间计算剩余时长，避免电脑时钟不同导致倒计时不准。
+  const deadline = new Date(timer.dataset.deadline).getTime();
+  const serverNow = new Date(timer.dataset.serverNow).getTime();
+  const startedAt = Date.now();
+  let interval;
+
+  function updateTimer() {
+    const remaining = deadline - serverNow - (Date.now() - startedAt);
+    const seconds = Math.max(0, Math.ceil(remaining / 1000));
+    const minutes = Math.floor(seconds / 60);
+    timer.textContent = minutes + ":" + String(seconds % 60).padStart(2, "0");
+    if (seconds === 0) {
+      clearInterval(interval);
+      window.location.reload(); // 刷新后重新判断是否过期，并去掉付款按钮。
+    }
+  }
+
+  interval = setInterval(updateTimer, 1000);
+  updateTimer();
+});
+代码结束
+
+
+文件  shop/templates/shop/base.html
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+{% load static %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>手工宠物零食预订</title>
+  <link rel="stylesheet" href="{% static 'shop/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'shop/style.css' %}?v=3">
+</head>
+<body>
+  <!-- 所有页面共用的导航 -->
+  <header>
+    <nav class="container">
+      <a class="brand" href="{% url 'home' %}" aria-label="SerenPaw 首页">
+        <img class="brand-icon" src="{% static 'shop/alpaca.svg' %}" alt="羊驼头">
+        <span>SerenPaw</span>
+      </a>
+      <div class="links">
+        <a href="{% url 'home' %}">商品首页</a>
+        <a href="{% url 'cat_products' %}">猫咪零食</a>
+        <a href="{% url 'dog_products' %}">狗狗零食</a>
+        <a href="{% url 'pets' %}">宠物档案</a>
+        <a href="{% url 'orders' %}">我的订单</a>
+        {% if user.is_authenticated %}
+          <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button class="text-button">退出登录</button>
+          </form>
+        {% else %}
+          <a href="{% url 'login' %}">登录</a>
+          <a href="{% url 'register' %}">注册账号</a>
+        {% endif %}
+      </div>
+    </nav>
+  </header>
+  <main class="container">
+    {# 子页面把内容放在这个区域。 #}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="container">
+    <span>手工宠物零食</span>
+    <a href="/admin/">商家后台</a>
+  </footer>
+</body>
+</html>
+代码结束
+
+终端命令
+
+py manage.py check
+
+付款和过期怎么读
+
+- 线上确认付款只改 is_paid，不实际扣款；线下付款由商家确认，不显示倒计时。
+- 过期判断只在 orders 函数里：线上、未付款、超过 15 分钟的订单，在内存中把 status 显示为 expired。
+- 不保存过期状态，也不回补库存；payment 用 Order.can_pay 拦截超时付款。
+- 前端 JS 每秒更新倒计时，到零刷新页面。
+- 验收：选鸡肉 → 线上付款 → 确认 → 我的订单 显示 已付款；再新增地址下单，确认可选两个地址。
+
+后台修改订单状态
+
+登录 /admin/，进入 Orders。列表修改 status 或 is_paid，点击 Save。
+
+pending    待制作   待制作
+ready      可取货      可取货
+completed  已完成             已完成
+expired    已过期               线上未付款超时
+
+后台使用 list_display 和 list_editable，admin.display 为订单编号设置中文列名；模型里的 PROTECT 会阻止删除仍被订单引用的商品和宠物。
+
+
+15 启动脚本和完整验收
+
+文件  start.py
+
+操作  新建文件；已有文件则替换全部内容
+
+代码开始
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+os.chdir(Path(__file__).resolve().parent)  # 保证从项目目录启动
+if sys.version_info[:2] != (3, 13):
+    raise SystemExit("请使用 Python 3.13。")
+
+new_database = not Path("db.sqlite3").exists()
+subprocess.run([sys.executable, "manage.py", "migrate"], check=True)  # 创建或更新数据表
+if new_database:
+    subprocess.run([sys.executable, "seed.py"], check=True)  # 第一次启动时加入演示数据
+print("项目地址：http://127.0.0.1:8002/  （按 Ctrl+C 停止服务）", flush=True)
+subprocess.run([sys.executable, "manage.py", "runserver", "127.0.0.1:8002", "--noreload"])
+代码结束
+
+首次按第1节建立虚拟环境并安装依赖，以后在已激活的终端执行下面的命令。start.py 只检查 Python 版本、迁移、首次导入数据和启动服务。
+
+终端命令
+
+py start.py
+
+手动打开 http://127.0.0.1:8002/，按 Ctrl+C 停止服务。
+
+已有项目更新时保留 db.sqlite3 和 media，激活虚拟环境后执行：
+
+终端命令
+
+py manage.py migrate
+py seed.py
+py start.py
+
+附加：Windows 一键启动
+
+电脑安装 Python 3.13 后，将脚本放在 manage.py 同一目录，双击即可启动。
+首次会自动创建 .venv 并联网安装依赖，之后会自动使用已有环境。
+
+文件  一键启动.bat
+操作  新建文件，保存为 UTF-8 编码
+
+代码开始
+@echo off
+chcp 65001 >nul
+setlocal
+cd /d "%~dp0"
+set PYTHONUTF8=1
+
+rem 检查电脑是否已经安装 Python 3.13。
+py -3.13 --version >nul 2>&1
+if errorlevel 1 (
+    echo 请先安装 Python 3.13，然后重新双击本文件。
+    goto failed
+)
+
+rem 第一次启动时创建项目自己的虚拟环境。
+if not exist ".venv\Scripts\python.exe" (
+    py -3.13 -m venv .venv
+    if errorlevel 1 goto failed
+)
+
+rem 安装依赖；已安装的依赖会自动跳过。
+echo 正在准备项目依赖，首次启动需要联网，请稍候……
+".venv\Scripts\python.exe" -m pip install -r requirements.txt
+if errorlevel 1 goto failed
+
+rem 启动后保持窗口打开，按 Ctrl+C 停止服务。
+".venv\Scripts\python.exe" start.py
+pause
+exit /b
+
+:failed
+echo 启动失败，请查看上方提示。
+pause
+exit /b 1
+代码结束
+
+启动后打开 http://127.0.0.1:8002/。保持窗口打开，按 Ctrl+C 停止服务。
+
+验收清单
+
+- [ ] 注册校验：非空、重复账号、两次密码一致
+- [ ] 注册后登录，退出后能再次登录，登录后回到首页
+- [ ] 宠物添加和删除可用，有关联订单时不能删
+- [ ] 过敏商品提示具体宠物和过敏原，并拦截下单
+- [ ] 首页6件，猫狗分类每页3件，翻页可用
+- [ ] 首次保存地址，之后默认第一条，也可新增地址
+- [ ] 订单保留地址和下单单价，库存正确扣减
+- [ ] 线上模拟付款后显示 已付款，重复确认不再扣库存
+- [ ] 线上未付款15分钟在列表显示过期且不能付款，数据库状态和库存均不变
+- [ ] 线下付款和已付款订单不因15分钟规则过期
+- [ ] 订单和地址不能被其他用户查看或使用
+- [ ] 商家后台能修改付款和制作状态
+
+最终目录
+
+SerenPawPractice/
+  manage.py                项目入口
+  requirements.txt         依赖
+  seed.py                  演示数据
+  start.py                 启动
+  一键启动.bat             Windows 双击启动
+  config/                  settings.py、urls.py
+  shop/                    models、views、accounts、order_views、forms、admin、urls
+  shop/templates/shop/     HTML
+  shop/static/shop/        CSS、图片
+  db.sqlite3 / media/      自动生成
+
+常见问题
+
+找不到 Django       先激活 .venv，再执行 py 命令
+CSS 没生效          检查静态文件目录，刷新浏览器
+页面找不到          检查 urls.py 的路径和 name
+数据库表不存在      执行 py manage.py migrate
+商品列表为空        执行 py seed.py
+端口被占用          在旧服务窗口按 Ctrl+C，再启动
+
+浏览器、CSS 和 HTML 负责页面展示；Python 普通函数负责读取输入、查询数据、保存记录。数据表与后台按 Django 要求保留框架类，其余业务不写类、Mixin、信号或自定义装饰器。
+
+中文显示说明：LANGUAGE_CODE 使用 zh-hans，后台、页面、表单和提示都使用简体中文。代码里的字段名、状态值、路由和素材文件名保持原样。已有项目执行 py manage.py migrate 应用中文显示标签；原账号、密码、订单和库存保留。
+
+品牌使用 SerenPaw，左侧羊驼头图标为 shop/static/shop/alpaca.svg，跟随第7节静态素材一起复制。
