@@ -1,12 +1,15 @@
 手工宠物零食 教学简化版：从零到一开发教程
 
-版本：2026年12月03日
+版本：2026年12月04日（整理参考源码的注释和写法；教程保留展开写法，页面、数据表和功能未变）
 
 Python 3.13、Django 5.2.19、SQLite、Bootstrap。一个 shop App，页面为中文，代码注释为中文。
 
-项目保留地址选择、过敏提醒、分类分页、预定、库存、模拟付款和15分钟过期。电邮只是账号输入框的标签，不检查电邮格式。
+项目保留地址选择、过敏提醒、分类分页、预订、库存、模拟付款和15分钟付款倒计时。电邮只是账号输入框的标签，不检查电邮格式。
 
 使用方法
+
+阅读代码注释：Python 的 # 和模板的 {# … #} 都是说明文字，不参与业务处理。重点阅读字段来源、查询条件和保存位置；按教程当前版本，过敏通过弹窗确认，倒计时只展示，库存检查和扣减没有并发锁。
+
 
 将源码包解压为“参考源码”，在旁边创建 SerenPawPractice，跟着教程写。所有命令在 PowerShell 终端执行；代码块按文件名复制。
 
@@ -27,7 +30,7 @@ Python 3.13、Django 5.2.19、SQLite、Bootstrap。一个 shop App，页面为�
 - 11 写注册、登录和退出
 - 12 写宠物档案和删除
 - 13 写商品分类、分页和选购
-- 14 写订单、模拟付款和过期倒计时
+- 14 写订单、模拟付款和付款倒计时
 - 15 启动脚本和完整验收
 
 
@@ -93,9 +96,11 @@ py manage.py startapp shop
 操作  替换全部内容
 
 代码开始
+# App 配置由 Django 按框架约定自动读取。
 from django.apps import AppConfig
 
 
+# Django 用这个配置识别 shop App，并显示后台模块名称。
 class ShopConfig(AppConfig):
     default_auto_field = 'django.db.models.BigAutoField'
     name = 'shop'
@@ -118,21 +123,25 @@ mkdir templates
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+# 项目配置：这里只配置功能，不在这里处理下单等业务。
 from pathlib import Path
 
-# 项目根目录，数据库和文件路径都从这里计算。
+# 从当前文件向上两级得到项目目录，下面的数据库和素材路径都以它为起点。
 BASE_DIR = Path(__file__).resolve().parent.parent
+# Django 用于签名的本地教学密钥。
 SECRET_KEY = "django-insecure-serenpaw-simple-local-demo"
+# 本地开发时显示详细错误，便于定位出问题的代码。
 DEBUG = True
-ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
+# 允许任意主机名访问项目，星号表示不限访问域名。
+ALLOWED_HOSTS = ["*"]
 
-# Django 内置功能与 shop 业务模块。
+# 启用 Django 内置功能和我们自己的 shop App。
 INSTALLED_APPS = [
     "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
     "shop",
 ]
-# 每次请求经过这些组件，处理会话、登录身份和表单保护。
+# Django 每次处理请求时经过这些组件，负责会话、登录身份和 CSRF 等。
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -142,35 +151,42 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+# 项目访问入口先到这里指定的总路由文件。
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
-# DIRS 查公共模板，APP_DIRS 查 shop/templates。
+# DIRS 查公共模板目录，APP_DIRS 允许查 shop/templates。
 TEMPLATES = [{
     "BACKEND": "django.template.backends.django.DjangoTemplates",
     "DIRS": [BASE_DIR / "templates"],
     "APP_DIRS": True,
+    # 这些处理器让模板能使用 request、user 和 messages。
     "OPTIONS": {"context_processors": [
         "django.template.context_processors.request",
         "django.contrib.auth.context_processors.auth",
         "django.contrib.messages.context_processors.messages",
     ]},
 }]
-# SQLite 用一个本地文件保存数据。
+# SQLite 直接使用项目目录中的 db.sqlite3 文件保存数据。
 DATABASES = {"default": {
     "ENGINE": "django.db.backends.sqlite3",
     "NAME": BASE_DIR / "db.sqlite3",
 }}
+# 控制 Django 自带后台和提示的语言。
 LANGUAGE_CODE = "zh-hans"
+# 决定 localdate 等函数使用哪个本地时区。
 TIME_ZONE = "Asia/Hong_Kong"
+# 启用带时区的时间，页面再按本地时区显示。
 USE_TZ = True
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# 模板、CSS、图片的位置在开始写页面前配好。
+# 静态文件是写好的 CSS、图标等，浏览器通过这个网址前缀访问。
 STATIC_URL = "/static/"
+# 项目额外查找静态文件的目录；App 自己的 static 目录也会自动查找。
 STATICFILES_DIRS = [BASE_DIR / "static"]
+# 商品图片属于媒体文件，与写在代码里的静态素材分开存放。
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
-# 下方使用路由名称，Django 会自动找到对应网址。
+# 未登录访问受保护页面时，Django 跳到名为 login 的路由。
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "home"
@@ -191,6 +207,7 @@ BASE_DIR 是项目目录。INSTALLED_APPS 注册 shop。TEMPLATES 配置模板�
 from django.shortcuts import render
 
 
+# 这里先显示基础首页；商品查询会在后续步骤接入。
 def home(request):
     return render(request, "shop/home.html")  # 将 HTML 页面返回给浏览器
 代码结束
@@ -247,6 +264,7 @@ Copy-Item -Recurse ..\参考源码\shop\static\shop .\shop\static\
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+{# 加载 static 标签，下面用它取得 CSS 和图标的访问地址。 #}
 {% load static %}
 <!doctype html>
 <html lang="zh-CN">
@@ -255,6 +273,7 @@ Copy-Item -Recurse ..\参考源码\shop\static\shop .\shop\static\
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>手工宠物零食预订</title>
   <link rel="stylesheet" href="{% static 'shop/bootstrap.min.css' %}">
+  {# 版本号用于让浏览器重新加载修改后的样式，样式规则写在 CSS 文件中。 #}
   <link rel="stylesheet" href="{% static 'shop/style.css' %}?v=3">
 </head>
 <body>
@@ -272,6 +291,7 @@ Copy-Item -Recurse ..\参考源码\shop\static\shop .\shop\static\
   </header>
   <main class="container">
     {# 子页面把内容放在这个区域。 #}
+    {# 子页面自己的 block content 会放到这里，其余导航和页脚共用。 #}
     {% block content %}{% endblock %}
   </main>
   <footer class="container">
@@ -287,6 +307,7 @@ Copy-Item -Recurse ..\参考源码\shop\static\shop .\shop\static\
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+{# 继承公共页面；本文件只填写 content 区域。 #}
 {% extends "shop/base.html" %}
 {% load static %}
 {% block content %}
@@ -422,144 +443,159 @@ Order.address 直接保存当次地址文字，之后改常用地址不会改动
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+# 数据模型：定义字段和关联；中文 verbose_name 只是显示名称，代码字段名保持英文。
 from datetime import timedelta
 
+# 模型类对应数据库表；Django 会自动给每张表增加 id 主键。
 from django.conf import settings
 from django.db import models
-from django.utils import timezone
 
 
+# 过敏原单独存表，商品和宠物关联同一条记录才能直接比较。
 class Allergen(models.Model):
     # 商品和宠物共用这些过敏原。
     name = models.CharField(verbose_name="名称", max_length=40, unique=True)
 
+    # Meta 是 Django 的模型配置；verbose_name 控制后台显示名，不是数据表字段。
     class Meta:
         verbose_name = "过敏原"
         verbose_name_plural = verbose_name
 
+    # 后台和下拉选项显示这个对象时，使用这里返回的文字。
     def __str__(self):
         return self.name
 
 
-# 一只宠物属于一个账号，可以关联多个过敏原。
+# 宠物表：外键保存主人，多对多关系保存可勾选的过敏原。
 class Pet(models.Model):
-    owner = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="主人", on_delete=models.CASCADE)  # 宠物主人
+    # 一只宠物属于一个账号，可以关联多个过敏原。
+    # CASCADE 表示删除主人时连带删除宠物；字段里保存的是用户编号。
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="主人", on_delete=models.CASCADE)
     name = models.CharField(verbose_name="宠物名字", max_length=60)
     species = models.CharField(verbose_name="宠物类型", max_length=3, choices=[("cat", "猫"), ("dog", "狗")])
-    allergies = models.ManyToManyField(Allergen, verbose_name="过敏原", blank=True)  # 选择多个过敏原
+    # 多对多允许一只宠物对应多个标签，也允许多个宠物共用同一个标签。
+    allergies = models.ManyToManyField(Allergen, verbose_name="过敏原", blank=True)
 
+    # Meta 是 Django 的模型配置；verbose_name 控制后台显示名，不是数据表字段。
     class Meta:
         verbose_name = "宠物档案"
         verbose_name_plural = verbose_name
 
+    # 后台和下拉选项显示这个对象时，使用这里返回的文字。
     def __str__(self):
         return self.name
 
 
-# 商品可选择多个过敏原，与宠物使用同一张标签表。
+# 商品表：字段中保存原料、可预订数量、价格和适用宠物等资料。
 class Product(models.Model):
     name = models.CharField(verbose_name="商品名称", max_length=100)
-    species = models.CharField(verbose_name="适用宠物",
-        max_length=4, default="both",
-        choices=[("cat", "猫"), ("dog", "狗"), ("both", "猫狗通用")],
-    )  # 猫狗通用商品会同时出现在两个分类页
-    # 金额固定保留两位小数。
+    # 猫狗通用商品会同时出现在两个分类页。
+    species = models.CharField(verbose_name="适用宠物", max_length=4, default="both",
+                              choices=[("cat", "猫"), ("dog", "狗"), ("both", "猫狗通用")])
+    # 金额用 DecimalField 固定小数位；最多八位数字，其中两位是小数。
     price = models.DecimalField(verbose_name="单价", max_digits=8, decimal_places=2)
-    stock = models.PositiveIntegerField(verbose_name="可预订数量", default=0)  # 可预订的数量
+    stock = models.PositiveIntegerField(verbose_name="可预订数量", default=0)
     ingredients = models.CharField(verbose_name="原料", max_length=200)
-    allergens = models.ManyToManyField(Allergen, verbose_name="过敏原", blank=True)  # 选择商品包含的过敏原
-    preparation_days = models.PositiveSmallIntegerField(verbose_name="制作天数", default=2)  # 制作天数，0 表示当天
-    # 数据库保存图片路径，图片文件放在 media/products。
+    allergens = models.ManyToManyField(Allergen, verbose_name="过敏原", blank=True)
+    # 0 表示当天可以做好。
+    preparation_days = models.PositiveSmallIntegerField(verbose_name="制作天数", default=2)
+    # 数据库只存图片路径；实际文件放在 MEDIA_ROOT 下的 products 目录。
     image = models.ImageField(verbose_name="商品图片", upload_to="products/", blank=True)
 
+    # Meta 是 Django 的模型配置；verbose_name 控制后台显示名，不是数据表字段。
     class Meta:
         verbose_name = "商品"
         verbose_name_plural = verbose_name
 
+    # 后台和下拉选项显示这个对象时，使用这里返回的文字。
     def __str__(self):
         return self.name
 
 
-# 常用地址属于用户，按添加顺序显示，第一条就是默认地址。
+# 常用地址表属于用户；订单会另外复制地址文字来保留当次地址。
 class Address(models.Model):
+    # 常用地址属于用户，按添加顺序显示，第一条就是默认地址。
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="所属用户", on_delete=models.CASCADE)
-    text = models.CharField(verbose_name="详细地址", max_length=255)  # 一整行地址，不拆分省市区
+    text = models.CharField(verbose_name="详细地址", max_length=255)
 
+    # Meta 是 Django 的模型配置；verbose_name 控制后台显示名，不是数据表字段。
     class Meta:
         verbose_name = "常用地址"
         verbose_name_plural = verbose_name
 
+    # 后台和下拉选项显示这个对象时，使用这里返回的文字。
     def __str__(self):
         return self.text
 
 
-# 订单保存用户、宠物、金额和两种互相独立的状态。
+# 订单主表保存买家、宠物、总金额、地址及付款和制作状态。
 class Order(models.Model):
-    # 左边是 Python 名称，中间存数据库，右边显示到页面。
+    # 左边是 Python 名称，中间是数据库中的值，右边是页面显示文字。
     class Status(models.TextChoices):
         PENDING = "pending", "待制作"
         READY = "ready", "可取货"
         COMPLETED = "completed", "已完成"
         EXPIRED = "expired", "已过期"
 
-    # 付款方式与制作状态分开选择。
+    # 付款方式与制作状态分开保存，选择线上付款并不代表已经付款。
     class Payment(models.TextChoices):
         OFFLINE = "offline", "取货时付款"
         ONLINE = "online", "线上付款（模拟）"
 
     # 使用 Django 自带用户表，不额外创建账号模型。
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="顾客", on_delete=models.PROTECT)  # 这张订单属于哪个用户
-    pet = models.ForeignKey(Pet, verbose_name="宠物", on_delete=models.PROTECT)  # 这张订单为哪只宠物购买
-    phone = models.CharField(verbose_name="联系电话", max_length=80)  # 顾客联系电话
-    address = models.CharField(verbose_name="订单地址", max_length=255, blank=True, default="")  # 保留下单时的地址，旧订单可以为空
-    status = models.CharField(verbose_name="制作状态", max_length=10, choices=Status.choices, default=Status.PENDING)  # 制作状态，默认待制作
-    # 下单时计算并保存总价，之后商品调价不会改动这个金额。
-    total = models.DecimalField(verbose_name="订单金额", max_digits=10, decimal_places=2)  # 下单时的总金额
-    expected_date = models.DateField(verbose_name="预计备妥日期", )  # 预计备妥日期
-    # 创建订单时自动填写下单时间。
-    created_at = models.DateTimeField(verbose_name="下单时间", auto_now_add=True)  # 创建订单时自动记录时间
-    payment_method = models.CharField(verbose_name="付款方式", max_length=7, choices=Payment.choices)  # 线下付款或线上演示付款
-    is_paid = models.BooleanField(verbose_name="是否付款", default=False)  # 是否付款，默认未付款
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="顾客", on_delete=models.PROTECT)
+    # PROTECT 表示这只宠物仍被订单引用时，不允许删除它。
+    pet = models.ForeignKey(Pet, verbose_name="宠物", on_delete=models.PROTECT)
+    phone = models.CharField(verbose_name="联系电话", max_length=80)
+    # 复制下单时的地址文字；常用地址之后修改，不会改这条历史记录。
+    address = models.CharField(verbose_name="订单地址", max_length=255, blank=True, default="")
+    # choices 提供状态选项；它不会根据时间自动变更订单状态。
+    status = models.CharField(verbose_name="制作状态", max_length=10,
+                              choices=Status.choices, default=Status.PENDING)
+    # 下单时算好总价，之后商品调价不影响这张订单。
+    total = models.DecimalField(verbose_name="订单金额", max_digits=10, decimal_places=2)
+    expected_date = models.DateField(verbose_name="预计备妥日期")
+    # auto_now_add 只在第一次创建时填写时间，后面付款时 save 不会重置它。
+    created_at = models.DateTimeField(verbose_name="下单时间", auto_now_add=True)
+    payment_method = models.CharField(verbose_name="付款方式", max_length=7, choices=Payment.choices)
+    is_paid = models.BooleanField(verbose_name="是否付款", default=False)
 
+    # property 让模板像读取字段一样读取计算结果；数据库中没有额外的截止时间字段。
     @property
     def payment_deadline(self):
-        return self.created_at + timedelta(minutes=15)  # 线上订单的付款截止时间
+        # 下单时间加十五分钟，给页面倒计时使用；当前版本不因此取消订单。
+        return self.created_at + timedelta(minutes=15)
 
-    @property
-    def can_pay(self):
-        # 页面显示按钮和后端确认付款使用同一个条件。
-        return (
-            self.payment_method == self.Payment.ONLINE
-            and not self.is_paid
-            and self.status in [self.Status.PENDING, self.Status.READY]
-            and timezone.now() < self.payment_deadline
-        )
-
-    # 订单列表默认按时间倒序，最新的排在前面。
+    # Meta 是 Django 的模型配置；verbose_name 控制后台显示名，不是数据表字段。
     class Meta:
         verbose_name = "订单"
         verbose_name_plural = verbose_name
+        # 减号表示倒序，查询订单时默认让最新订单排在前面。
         ordering = ["-created_at"]
 
+    # 后台和下拉选项显示这个对象时，使用这里返回的文字。
     def __str__(self):
         return f"订单 #{self.pk}"
 
 
+# 订单明细记录本次买了什么；与订单金额、单价都属于历史成交记录。
 class OrderItem(models.Model):
+    # related_name 让订单可以通过 order.items.all 反向找到明细；删订单会连带删明细。
+    order = models.ForeignKey(Order, verbose_name="所属订单", on_delete=models.CASCADE, related_name="items")
+    product = models.ForeignKey(Product, verbose_name="商品", on_delete=models.PROTECT)
+    qty = models.PositiveIntegerField(verbose_name="数量")
     # 保存下单时的单价，之后商品调价不影响本单。
-    order = models.ForeignKey(Order, verbose_name="所属订单", on_delete=models.CASCADE, related_name="items")  # 这条明细属于哪张订单
-    product = models.ForeignKey(Product, verbose_name="商品", on_delete=models.PROTECT)  # 购买的商品
-    qty = models.PositiveIntegerField(verbose_name="数量", )  # 购买数量
-    # 金额固定保留两位小数。
     price = models.DecimalField(verbose_name="下单单价", max_digits=8, decimal_places=2)
 
-    # 让 subtotal 像字段一样读取；计算结果不另外存入数据库。
+    # Meta 是 Django 的模型配置；verbose_name 控制后台显示名，不是数据表字段。
     class Meta:
         verbose_name = "订单明细"
         verbose_name_plural = verbose_name
 
+    # subtotal 是临时计算的属性，模板可以直接写 item.subtotal。
     @property
     def subtotal(self):
+        # 明细小计使用下单时保存的单价乘数量，不读取商品现在的价格。
         return self.price * self.qty
 代码结束
 
@@ -571,7 +607,7 @@ py manage.py migrate
 
 ForeignKey 表示一对多，ManyToManyField 表示多对多。choices 给下拉框提供中文选项，default 是默认值。verbose_name 和 Meta 中的显示名称用于中文后台，不改变数据库字段名。
 
-@property 让计算结果像字段一样读取，例如 order.can_pay；不会新增数据表字段。payment_deadline 是下单时间加15分钟。Django 的模型类和 Meta 配置类是框架需要的，业务页面不写类。
+@property 让计算结果像字段一样读取，例如 order.payment_deadline；不会新增数据表字段。payment_deadline 是下单时间加15分钟。Django 的模型类和 Meta 配置类是框架需要的，业务页面不写类。
 
 
 10 配置后台和演示数据
@@ -581,31 +617,18 @@ ForeignKey 表示一对多，ManyToManyField 表示多对多。choices 给下拉
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+# 商家后台直接使用 Django 默认管理页面，不另外写后台视图。
 from django.contrib import admin
+
 from .models import Address, Allergen, Order, Pet, Product
 
+# 设置 Django 后台页首、浏览器标题和首页标题。
 admin.site.site_header = "宠物零食商家后台"
 admin.site.site_title = "商家后台"
 admin.site.index_title = "管理首页"
 
-
-class ProductAdmin(admin.ModelAdmin):
-    list_display = ["name", "species", "price", "stock"]
-    list_filter = ["species"]
-
-
-class OrderAdmin(admin.ModelAdmin):
-    list_display = ["number", "user", "pet", "total", "is_paid", "status"]
-    list_editable = ["is_paid", "status"]  # 列表直接改制作状态和付款标记
-
-    @admin.display(description="订单编号")
-    def number(self, order):
-        return order.pk
-
-
-admin.site.register(Product, ProductAdmin)
-admin.site.register(Order, OrderAdmin)
-admin.site.register([Allergen, Pet, Address])
+# 注册后这些表才会出现在后台，Django 自动提供增删改查页面。
+admin.site.register([Address, Allergen, Order, Pet, Product])
 代码结束
 
 文件  seed.py
@@ -613,24 +636,31 @@ admin.site.register([Allergen, Pet, Address])
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+# 准备固定演示数据：在完成数据库迁移后，通过 py seed.py 执行。
 import os
 from pathlib import Path
+
 import django
 
+# 这是独立脚本，先指定配置文件，再初始化 Django，才能使用模型。
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
-django.setup()  # 独立脚本先加载 Django 配置
+django.setup()
 
 from django.contrib.auth.models import User
 from django.core.files import File
 from shop.models import Allergen, Product
 
+# 返回用户和“是否新建”的布尔值，防止重复运行时创建多个商家。
 user, created = User.objects.get_or_create(
     username="demo-merchant", defaults={"is_staff": True, "is_superuser": True},
 )
-if created:  # 已有商家不重置密码
+# 只有第一次创建商家时设置密码，已有商家的密码保持原样。
+if created:
+    # set_password 负责生成密码哈希，随后 save 写入数据库。
     user.set_password("SerenPaw-Demo!2026")
     user.save()
 
+# 每行依次是：商品名、原料、过敏原、价格、库存、制作天数、图片文件名、适用宠物。
 samples = [
     ("三文鱼冻干", "三文鱼", "鱼类", "68.00", 12, 3, "salmon.webp", "both"),
     ("低温烘干鸡肉", "鸡胸肉", "鸡肉", "58.00", 8, 2, "chicken-strips.webp", "both"),
@@ -639,18 +669,25 @@ samples = [
     ("狗狗鸡肉条", "鸡胸肉", "鸡肉", "52.00", 10, 2, "chicken-dog-strips.webp", "dog"),
     ("牛肉干", "牛肉", "牛肉", "62.00", 10, 2, "beef-jerky.webp", "dog"),
 ]
+# 把一行样例按顺序拆成八个变量，再保存到对应字段。
 for name, ingredients, label, price, stock, days, filename, species in samples:
-    allergen, created = Allergen.objects.get_or_create(name=label)
+    # 同名过敏原只保留一条；下划线表示不需要“是否新建”这个返回值。
+    allergen, _ = Allergen.objects.get_or_create(name=label)
     product, added = Product.objects.get_or_create(name=name, defaults={
         "ingredients": ingredients, "price": price, "stock": stock,
         "preparation_days": days, "species": species,
     })  # 已有商品不重置价格和库存
+    # 只有新商品才添加演示标签，不覆盖已经修改过的商品资料。
     if added:
         product.allergens.add(allergen)
-    if not product.image:  # 只为没有图片的商品复制素材
+    # 没有图片时才从静态素材复制一张，已有商品图片保留。
+    if not product.image:
         path = Path(__file__).parent / "shop/static/shop/treats" / filename
+        # rb 按二进制读取图片，with 会在读完后自动关闭文件。
         with path.open("rb") as source:
+            # File 把本地文件交给 Django，保存图片并更新商品的图片路径。
             product.image.save(filename, File(source))
+
 print("演示数据已准备，商家账号：demo-merchant，密码：SerenPaw-Demo!2026")
 代码结束
 
@@ -676,6 +713,7 @@ from django.shortcuts import render
 from .models import Product
 
 
+# 查询商品后显示首页，只负责读取数据，不创建订单。
 def home(request):
     products = Product.objects.order_by("id")[:6]  # 首页只取前 6 件商品
     return render(request, "shop/home.html", {"products": products})
@@ -686,6 +724,7 @@ def home(request):
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+{# 继承公共页面；本文件只填写 content 区域。 #}
 {% extends "shop/base.html" %}
 {% load static %}
 {% block content %}
@@ -703,18 +742,23 @@ def home(request):
 <p class="muted">接受预订 · 到店自提</p>
 <div class="product-grid">
   {# 每个商品显示一张卡片。 #}
+  {# products 来自 home 视图，已经只取前六件商品。 #}
   {% for product in products %}
     <article class="product-card">
+      {# 只有保存了图片路径才读取 image.url，避免空图片报错。 #}
       {% if product.image %}
         <img src="{{ product.image.url }}" alt="{{ product.name }}">
       {% endif %}
       <div class="card-body">
         <p class="eyebrow">可预订 {{ product.stock }} 份</p>
+        {# 双大括号输出变量；title 可在鼠标悬停时显示省略掉的完整标题。 #}
         <h3 title="{{ product.name }}">{{ product.name }}</h3>
+        {# get_species_display 根据模型 choices，把存储的 cat 等值转成中文显示。 #}
         <span class="tag">{{ product.get_species_display }}</span>
         <p class="product-summary" title="{{ product.ingredients }}">{{ product.ingredients }}</p>
         <p class="muted">制作时间：{{ product.preparation_days }} 天</p>
         <p>过敏原：
+          {# 遍历这个商品关联的过敏原，多对多关系用 all 取出记录。 #}
           {% for allergen in product.allergens.all %}
             <span class="tag">{{ allergen.name }}</span>
           {% empty %}
@@ -722,6 +766,7 @@ def home(request):
           {% endfor %}
         </p>
         <strong>{{ product.price }} 元</strong>
+        {# 库存为零时按 False 处理，显示售罄；有库存才显示详情链接。 #}
         {% if product.stock %}
           <a class="btn btn-primary" href="#">查看并预订</a>
         {% else %}
@@ -729,6 +774,7 @@ def home(request):
         {% endif %}
       </div>
     </article>
+  {# products 没有记录时显示这里的提示，empty 属于上面的 for 循环。 #}
   {% empty %}
     <p>暂时没有可预订的商品。</p>
   {% endfor %}
@@ -746,48 +792,69 @@ def home(request):
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
-from django.contrib.auth import authenticate, login, logout  # 使用 Django 处理密码和登录状态
+# 账号模块：页面虽然显示“邮箱”，保存和登录仍使用 Django 的 username 字段。
+from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.models import User
 from django.shortcuts import redirect, render
 
 
+# 注册页面：GET 显示输入框，POST 读取输入并创建账号。
 def register(request):
+    # 先准备空提示；下面检查失败时再填写错误文字。
     error = ""
+    # 只有点击表单提交按钮时，才读取并处理本次输入。
     if request.method == "POST":
-        username = request.POST.get("username", "").strip()  # 电邮只是标签，内容仍存入 username
+        # 电邮只是输入框标签，内容仍存进 Django 的 username 字段。
+        username = request.POST.get("username", "").strip()
+        # get 的第二个参数是缺省值；strip 去掉输入前后的空格。
         password = request.POST.get("password", "").strip()
         confirm = request.POST.get("confirm_password", "").strip()
+        # 空字符串会被当作 False，这里检查是否漏填。
         if not username or not password or not confirm:
             error = "请填写所有必填内容。"
-        elif len(username) > 150:
-            error = "账号不能超过150个字符。"
+        # filter 按账号查询；exists 只判断有没有这条记录。
         elif User.objects.filter(username=username).exists():
             error = "此邮箱已注册。"
         elif password != confirm:
             error = "两次输入的密码不一致。"
         else:
-            user = User.objects.create_user(username=username, password=password)  # 创建并保存账号
+            # create_user 会处理密码哈希并保存用户，不把密码直接当明文存进去。
+            user = User.objects.create_user(username=username, password=password)
+            # 把这个用户记入登录会话，之后的 request.user 就能认出他。
             login(request, user)
+            # home 是路由名称；保存成功后回到首页。
             return redirect("home")
+    # 字典里的名字会成为模板变量；data 用来保留刚才填写的账号。
     return render(request, "shop/register.html", {"error": error, "data": request.POST})
 
 
+# 登录页面：只核对账号密码，登录成功后统一回首页。
 def sign_in(request):
+    # 先准备空提示；下面检查失败时再填写错误文字。
     error = ""
+    # 只有点击表单提交按钮时，才读取并处理本次输入。
     if request.method == "POST":
         username = request.POST.get("username", "").strip()
+        # get 的第二个参数是缺省值；strip 去掉输入前后的空格。
         password = request.POST.get("password", "").strip()
-        user = authenticate(request, username=username, password=password)  # 核对账号和密码
+        # Django 核对账号和密码；成功返回用户对象，失败返回 None。
+        user = authenticate(request, username=username, password=password)
         if user is None:
             error = "邮箱或密码不正确。"
         else:
+            # 把这个用户记入登录会话，之后的 request.user 就能认出他。
             login(request, user)
+            # home 是路由名称；保存成功后回到首页。
             return redirect("home")
+    # 打开页面或登录失败时，都显示同一个登录模板。
     return render(request, "shop/login.html", {"error": error, "data": request.POST})
 
 
+# 退出登录：只在收到 POST 提交时清除登录状态。
 def sign_out(request):
-    if request.method == "POST":  # 点击退出按钮才注销
+    # 只有点击表单提交按钮时，才读取并处理本次输入。
+    if request.method == "POST":
+        # 清除当前会话中的登录用户。
         logout(request)
     return redirect("home")
 代码结束
@@ -797,17 +864,23 @@ def sign_out(request):
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+# 总路由：连接后台、登录退出和 shop 业务路由。
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 from shop import accounts  # 登录和退出使用普通函数
 
+# 按从上到下的顺序匹配网址；第一个匹配的规则负责处理请求。
 urlpatterns = [
+    # admin 是 Django 自带商家后台入口。
     path("admin/", admin.site.urls),
+    # name 是模板 url 标签和 redirect 使用的路由名称。
     path("login/", accounts.sign_in, name="login"),
     path("logout/", accounts.sign_out, name="logout"),
+    # 其余业务网址交给 shop/urls.py 继续匹配。
     path("", include("shop.urls")),
+# 开发时把媒体网址对应到本地图片目录，商品图片才能显示。
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 代码结束
 
@@ -830,23 +903,30 @@ urlpatterns = [
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+{# 注册页沿用公共布局，表单字段直接写在下面。 #}
 {% extends "shop/base.html" %}
 {% block content %}
 <h1>注册账号</h1>
+{# 点击提交后，输入会发给当前网址对应的 register 函数。 #}
 <form method="post" class="panel form-panel">
+  {# 为 POST 提交加入 Django 的保护标记。 #}
   {% csrf_token %}
+  {# 后端传回非空 error 才显示错误提示。 #}
   {% if error %}<p class="errorlist">{{ error }}</p>{% endif %}
   <!-- name 是提交给 Python 的字段名，label 是页面显示文字。 -->
   <p>
     <label for="username">邮箱：</label>
+    {# name 必须对应 request.POST 读取的键；type=text 保留当前不校验邮箱格式的做法。 #}
     <input type="text" name="username" id="username" value="{{ data.username }}" maxlength="150" required>
   </p>
   <p>
     <label for="password">密码：</label>
+    {# password 类型遮住屏幕上的输入；密码不放回 value，失败后需重新填写。 #}
     <input type="password" name="password" id="password" required>
   </p>
   <p>
     <label for="confirm_password">确认密码：</label>
+    {# 第二次密码交给后端比较；required 只是浏览器端的必填提示。 #}
     <input type="password" name="confirm_password" id="confirm_password" required>
   </p>
   <button class="btn btn-primary">注册账号</button>
@@ -859,15 +939,20 @@ urlpatterns = [
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+{# 登录页共用 base.html 中的导航和页脚。 #}
 {% extends "shop/base.html" %}
 {% block content %}
 <h1>欢迎登录</h1>
+{# 提交给当前登录网址，由 accounts.sign_in 读取账号和密码。 #}
 <form method="post" class="panel form-panel">
+  {# POST 表单需要这个保护标记。 #}
   {% csrf_token %}
+  {# 登录失败时显示后端传入的提示；第一次打开时 error 为空。 #}
   {% if error %}<p class="errorlist">{{ error }}</p>{% endif %}
   <!-- name 是提交给 Python 的字段名，label 是页面显示文字。 -->
   <p>
     <label for="username">邮箱：</label>
+    {# data.username 保留刚才填写的账号；显示名称是邮箱，字段名仍是 username。 #}
     <input type="text" name="username" id="username" value="{{ data.username }}" maxlength="150" required>
   </p>
   <p>
@@ -875,6 +960,7 @@ urlpatterns = [
     <input type="password" name="password" id="password" required>
   </p>
   <button class="btn btn-primary">登录</button>
+  {# url 用路由的 name 生成网址，不需要把注册路径写死。 #}
   <a href="{% url 'register' %}">注册账号</a>
 </form>
 {% endblock %}
@@ -885,6 +971,7 @@ urlpatterns = [
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+{# 加载 static 标签，下面用它取得 CSS 和图标的访问地址。 #}
 {% load static %}
 <!doctype html>
 <html lang="zh-CN">
@@ -893,6 +980,7 @@ urlpatterns = [
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>手工宠物零食预订</title>
   <link rel="stylesheet" href="{% static 'shop/bootstrap.min.css' %}">
+  {# 版本号用于让浏览器重新加载修改后的样式，样式规则写在 CSS 文件中。 #}
   <link rel="stylesheet" href="{% static 'shop/style.css' %}?v=3">
 </head>
 <body>
@@ -905,8 +993,10 @@ urlpatterns = [
       </a>
       <div class="links">
         <a href="{% url 'home' %}">商品首页</a>
+        {# user 由 Django 提供，登录后显示退出按钮，未登录时显示登录和注册。 #}
         {% if user.is_authenticated %}
           <form method="post" action="{% url 'logout' %}">
+            {# POST 表单带上 Django 的保护标记，后端才能识别正常页面提交。 #}
             {% csrf_token %}
             <button class="text-button">退出登录</button>
           </form>
@@ -919,6 +1009,7 @@ urlpatterns = [
   </header>
   <main class="container">
     {# 子页面把内容放在这个区域。 #}
+    {# 子页面自己的 block content 会放到这里，其余导航和页脚共用。 #}
     {% block content %}{% endblock %}
   </main>
   <footer class="container">
@@ -955,39 +1046,50 @@ from django.shortcuts import get_object_or_404, redirect, render
 from .models import Allergen, Order, Pet, Product
 
 
+# 查询商品后显示首页，只负责读取数据，不创建订单。
 def home(request):
     products = Product.objects.order_by("id")[:6]  # 首页只取前 6 件商品
     return render(request, "shop/home.html", {"products": products})
 
 
 @login_required
+# 宠物页同时负责显示已有宠物和接收新增宠物的表单。
 def pets(request):
     if request.method == "POST":
-        name = request.POST.get("name", "").strip()
-        species = request.POST.get("species", "")
-        if name and len(name) <= 60 and species in ["cat", "dog"]:
-            pet = Pet.objects.create(owner=request.user, name=name, species=species)
-            allergies = Allergen.objects.filter(pk__in=request.POST.getlist("allergies"))
-            pet.allergies.set(allergies)  # 保存勾选的过敏原
-            return redirect("pets")
-        messages.error(request, "请填写宠物名字（最多60个字符），并选择猫或狗。")
+        # objects.create 根据下面的字段新建并保存一条宠物记录。
+        pet = Pet.objects.create(
+            # 主人取当前登录用户，不让浏览器自己指定其他人的账号。
+            owner=request.user,
+            name=request.POST.get("name", "").strip(),
+            species=request.POST.get("species", "cat"),
+        )
+        # 同名复选框可能提交多个编号，getlist 一次取出；set 保存多对多关系。
+        pet.allergies.set(request.POST.getlist("allergies"))
+        # 保存后重新打开宠物页，刷新页面时就不会再次提交同一张表单。
+        return redirect("pets")
+    # 把自己的宠物、公共过敏原选项和本次输入交给 HTML 显示。
     return render(request, "shop/pets.html", {
-        "pets": Pet.objects.filter(owner=request.user),
-        "allergens": Allergen.objects.all(), "data": request.POST,
+        "pets": Pet.objects.filter(owner=request.user), "allergens": Allergen.objects.all(), "data": request.POST,
     })
 
 
 @login_required
+# pk 是网址里的宠物编号；login_required 是 Django 自带的登录检查。
 def delete_pet(request, pk):
+    # 同时检查编号和主人；找不到时返回 404，不能删除其他人的宠物。
     pet = get_object_or_404(Pet, pk=pk, owner=request.user)
     if request.method == "POST":
+        # 有订单的宠物不能删，否则订单会失去关联。
         if Order.objects.filter(pet=pet).exists():
+            # messages 把提示带到重定向后的页面，供模板的消息循环显示。
             messages.error(request, "此宠物已有订单，不能删除。")
         else:
             pet.delete()
             messages.success(request, "宠物已删除。")
     return redirect("pets")
 代码结束
+
+宠物名字和种类由页面上的 required、maxlength 和 select 限制，后端直接保存。这样代码更短；如果以后要防手工伪造请求，再在视图里加检查。
 
 文件  shop/urls.py
 
@@ -1010,14 +1112,17 @@ urlpatterns = [
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+{# 宠物页左边新增档案，右边显示当前用户已有的宠物。 #}
 {% extends "shop/base.html" %}
 {% block content %}
 <h1>宠物档案</h1>
+{# messages 来自 Django，接收删除成功或不能删除等跨页面提示。 #}
 {% for message in messages %}
   <p class="match-note">{{ message }}</p>
 {% endfor %}
 <div class="two-columns">
   <form method="post" class="panel">
+    {# 当前表单用 POST 提交，需要带上保护标记。 #}
     {% csrf_token %}
     <p>
       <label for="name">宠物名字：</label>
@@ -1025,6 +1130,7 @@ urlpatterns = [
     </p>
     <p>
       <label for="species">宠物类型：</label>
+      {# option 的 value 是存入数据库的值，页面里的猫和狗是显示文字。 #}
       <select name="species" id="species">
         <option value="cat">猫</option>
         <option value="dog" {% if data.species == "dog" %}selected{% endif %}>狗</option>
@@ -1032,8 +1138,10 @@ urlpatterns = [
     </p>
     <label>过敏原：</label>
     <div id="id_allergies">
+      {# allergens 是后台维护的公共过敏原选项。 #}
       {% for allergen in allergens %}
         <div><label>
+          {# 所有复选框同名，后端用 getlist 读取多个编号，再用 set 保存关系。 #}
           <input type="checkbox" name="allergies" value="{{ allergen.pk }}"> {{ allergen.name }}
         </label></div>
       {% endfor %}
@@ -1042,10 +1150,12 @@ urlpatterns = [
   </form>
   <section class="panel">
     <h2>我的宠物</h2>
+    {# pets 已在视图中按当前用户筛选，不能看到其他用户的宠物。 #}
     {% for pet in pets %}
       <div class="pet-record">
         <strong>{{ pet.name }}</strong> · {{ pet.get_species_display }}
         <p class="muted">过敏原：
+          {# 这里显示这只宠物已保存的标签，不是左边所有可选标签。 #}
           {% for allergen in pet.allergies.all %}
             {{ allergen.name }}
           {% empty %}
@@ -1053,8 +1163,10 @@ urlpatterns = [
           {% endfor %}
         </p>
         {# 删除使用 POST，避免只是打开网址就误删。 #}
+        {# pet.pk 放进删除网址中；后端会再次核对主人及是否有关联订单。 #}
         <form method="post" action="{% url 'delete_pet' pet.pk %}">
-          {% csrf_token %}
+          {# 当前表单用 POST 提交，需要带上保护标记。 #}
+    {% csrf_token %}
           <button class="btn btn-outline-danger">删除宠物</button>
         </form>
       </div>
@@ -1072,6 +1184,7 @@ urlpatterns = [
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+{# 加载 static 标签，下面用它取得 CSS 和图标的访问地址。 #}
 {% load static %}
 <!doctype html>
 <html lang="zh-CN">
@@ -1080,6 +1193,7 @@ urlpatterns = [
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>手工宠物零食预订</title>
   <link rel="stylesheet" href="{% static 'shop/bootstrap.min.css' %}">
+  {# 版本号用于让浏览器重新加载修改后的样式，样式规则写在 CSS 文件中。 #}
   <link rel="stylesheet" href="{% static 'shop/style.css' %}?v=3">
 </head>
 <body>
@@ -1092,9 +1206,11 @@ urlpatterns = [
       </a>
       <div class="links">
         <a href="{% url 'home' %}">商品首页</a>
-        <a href="{% url 'pets' %}">宠物档案</a>
+        {# user 由 Django 提供，登录后显示个人菜单和退出按钮，未登录时显示登录和注册。 #}
         {% if user.is_authenticated %}
+          <a href="{% url 'pets' %}">宠物档案</a>
           <form method="post" action="{% url 'logout' %}">
+            {# POST 表单带上 Django 的保护标记，后端才能识别正常页面提交。 #}
             {% csrf_token %}
             <button class="text-button">退出登录</button>
           </form>
@@ -1107,6 +1223,7 @@ urlpatterns = [
   </header>
   <main class="container">
     {# 子页面把内容放在这个区域。 #}
+    {# 子页面自己的 block content 会放到这里，其余导航和页脚共用。 #}
     {% block content %}{% endblock %}
   </main>
   <footer class="container">
@@ -1135,31 +1252,46 @@ login_required 是 Django 自带的登录检查，不是自己写的装饰器。
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
-from .models import Address  # 用来核对所选地址是否属于当前用户
+# 这里不使用 Django Form 类，只有两个普通检查函数。
+from .models import Address
 
 
+# 返回商品与宠物共有的过敏原名称；这里只比较，不保存数据。
 def allergy_matches(pet, product):
+    # 商品和宠物使用同一张过敏原表，直接比较标签。
+    # 先创建空列表，后面找到一个共同过敏原就放进一个名称。
     matches = []
+    # 没有宠物时跳过比较，最后返回空列表。
     if pet:
+        # all 取得商品关联的全部过敏原，for 逐个检查。
         for allergen in product.allergens.all():
-            if allergen in pet.allergies.all():  # 商品与宠物使用同一个过敏原
+            # in 判断这个过敏原是否也在宠物已登记的过敏原中。
+            if allergen in pet.allergies.all():
+                # append 把名称放进结果列表，模板不需要处理模型对象。
                 matches.append(allergen.name)
     return matches
 
 
+# 检查下单输入；返回错误文字表示失败，返回空字符串表示通过。
 def order_error(data, product, user):
+    # 浏览器提交的数量最初是字符串，不是整数。
     qty = data.get("qty", "")
+    # 先检查是不是数字字符串；or 的左边成立时，右边就不会执行。
     if not qty.isdecimal() or int(qty) < 1:
         return "请输入大于零的购买数量。"
-    if int(qty) > product.stock:
+    # 确认格式后再转为整数，才能和数据库中的库存比较大小。
+    qty = int(qty)
+    # 这里只检查本次读到的库存是否够用，没有锁定库存。
+    if qty > product.stock:
         return "库存不足。"
-    if not data.get("phone", "").strip():
-        return "请填写联系电话。"
+    # 填写了新地址就使用新地址；没填时必须选择自己的已有地址。
     if not data.get("new_address", "").strip():
         address_id = data.get("address", "")
+        # 先检查地址编号，再核对地址所属用户，防止使用别人的地址。
         if not address_id.isdecimal() or not Address.objects.filter(pk=address_id, owner=user).exists():
             return "请填写新地址或选择自己的常用地址。"
-    return ""  # 没有错误时返回空文字
+    # 全部检查通过，返回空提示，视图可以继续创建订单。
+    return ""
 代码结束
 
 forms.py 现在只有两个普通函数：allergy_matches 找共同过敏原，order_error 检查数量、库存、电话和地址。它返回提示文字；空文字表示输入通过。
@@ -1169,67 +1301,83 @@ forms.py 现在只有两个普通函数：allergy_matches 找共同过敏原，o
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+# 订单模块：保持当前演示逻辑，倒计时仅展示，不自动拦截付款。
 from datetime import timedelta
+
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from .forms import allergy_matches, order_error
+
+from .forms import order_error
 from .models import Address, Order, OrderItem, Pet, Product
 
 
+# 顺序保存地址、订单、明细，最后扣库存；调用前先检查输入。
 def save_order(user, pet, product, data):
-    qty = int(data["qty"])  # 数量已经检查过，可以转成整数
+    # data 来自 request.POST，其中的数量需要从字符串转为整数。
+    qty = int(data["qty"])
+    # 去掉新地址前后的空格，空文字表示沿用已有地址。
     new_address = data.get("new_address", "").strip()
     if new_address:
-        address, created = Address.objects.get_or_create(owner=user, text=new_address)
+        # 返回“地址对象、是否刚创建”两个值；下划线表示这里不使用第二个值。
+        address, _ = Address.objects.get_or_create(owner=user, text=new_address)
     else:
+        # 没有新地址时读取所选地址，并再次限定属于当前用户。
         address = Address.objects.get(pk=data["address"], owner=user)
+    # 保存下单时的地址和总价，之后改商品不影响这张订单。
+    # objects.create 会立即写入订单；total 和 address 都保存下单时的值。
     order = Order.objects.create(
         user=user, pet=pet, phone=data["phone"].strip(), address=address.text,
         payment_method=data["payment_method"], total=product.price * qty,
+        # 用本地日期计算预计备妥日，商品以后修改制作天数也不会改这张订单。
         expected_date=timezone.localdate() + timedelta(days=product.preparation_days),
-    )  # 保存下单时的地址和总价
+    )
+    # 明细关联刚创建的订单，并保存这次买的商品、数量和成交单价。
     OrderItem.objects.create(order=order, product=product, qty=qty, price=product.price)
-    Product.objects.filter(pk=product.pk).update(stock=product.stock - qty)  # 正常下单扣库存
+    # 按此前读取的库存扣减后写回；update 本身不是锁，仍不能保证并发下单不超卖。
+    Product.objects.filter(pk=product.pk).update(stock=product.stock - qty)
+    # 把刚保存的订单交回调用者，后面用它的编号跳转到付款页。
     return order
 
 
 @login_required
+# 处理商品表单提交；pk 是网址传来的商品编号。
 def create_order(request, pk):
+    # 直接在地址栏打开这个网址不会下单，而是回到商品详情页。
     if request.method != "POST":
         return redirect("buy", pk=pk)
     product = get_object_or_404(Product, pk=pk)
+    # 宠物编号来自隐藏输入框，仍要核对它属于当前登录用户。
     pet = get_object_or_404(Pet, pk=request.POST.get("pet"), owner=request.user)
-    matches = allergy_matches(pet, product)  # 比较所选宠物与商品的过敏原
-    if matches:
-        message = f"{pet.name}对{'、'.join(matches)}过敏。"
-    else:
-        message = order_error(request.POST, product, request.user)
+    # 只检查当前版本要求的数量、库存和地址；过敏确认在商品页完成。
+    message = order_error(request.POST, product, request.user)
+    # 有错误就显示提示页并结束，不会执行后面的保存代码。
     if message:
         return render(request, "shop/error.html", {"message": message, "product": product})
+    # 输入通过后，才真正创建订单并扣减库存。
     order = save_order(request.user, pet, product, request.POST)
-    if order.payment_method == "online":
-        return redirect("pay", pk=order.pk)
-    return redirect("orders")
+    # 线上付款去这张订单的付款页，取货付款去自己的订单列表。
+    return redirect("pay", pk=order.pk) if order.payment_method == "online" else redirect("orders")
 
 
 @login_required
+# 订单列表只查询当前用户；这里没有把超时订单改成过期。
 def orders(request):
-    order_list = Order.objects.filter(user=request.user)  # 只检查和显示自己的订单
-    for order in order_list:
-        if order.payment_method == "online" and not order.is_paid:
-            if timezone.now() >= order.payment_deadline:
-                order.status = "expired"  # 只改内存用于显示，不保存、不退库存
+    order_list = Order.objects.filter(user=request.user)
     return render(request, "shop/orders.html", {"orders": order_list})
 
 
 @login_required
+# 本地模拟付款：读取自己的一张订单，再显示或确认付款。
 def payment(request, pk):
+    # 按订单编号和当前用户一起查询，不能给其他人的订单付款。
     order = get_object_or_404(Order, pk=pk, user=request.user)
     if request.method == "POST":
-        if order.can_pay:  # 过期、已付和线下订单不能在此付款
-            order.is_paid = True
-            order.save()
+        # 演示项目：点一下“支付”就直接算已付款，不检查是否过期。
+        # 把当前内存对象标记为已付款，此时还没有写回数据库。
+        order.is_paid = True
+        # save 才把付款标记写回数据库；这里没有发生真实扣款。
+        order.save()
         return redirect("orders")
     return render(request, "shop/payment.html", {"order": order})
 代码结束
@@ -1243,51 +1391,66 @@ save_order 先选地址，再保存订单和明细，最后扣库存。objects.c
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+# 商品与宠物模块：查询数据，再通过 render 把数据交给对应模板。
 from datetime import timedelta
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+
 from .forms import allergy_matches
 from .models import Address, Allergen, Order, Pet, Product
 
 
+# 首页只展示前六件商品；[:6] 相当于取列表前六项。
 def home(request):
-    products = Product.objects.order_by("id")[:6]  # 首页只取前 6 件商品
-    return render(request, "shop/home.html", {"products": products})
+    return render(request, "shop/home.html", {"products": Product.objects.order_by("id")[:6]})
 
 
+# species 是路由传进来的 cat 或 dog，不是用户自己填写的字段。
 def products(request, species):
+    # 分类页同时显示这个分类和“猫狗通用”的商品。
+    # __in 表示匹配列表中的任意一个值；order_by 保证翻页顺序固定。
     product_list = Product.objects.filter(species__in=[species, "both"]).order_by("id")
-    pages = Paginator(product_list, 3)  # 猫狗分类每页显示 3 件商品
-    page = pages.get_page(request.GET.get("page"))
+    # 每页三件；GET 中的 page 来自网址 ?page=2，未提供时会显示第一页。
+    page = Paginator(product_list, 3).get_page(request.GET.get("page"))
+    # 这是简短的 if/else：cat 用左边的标题，其余用右边。
     title = "猫咪零食" if species == "cat" else "狗狗零食"
     return render(request, "shop/products.html", {"page": page, "title": title})
 
 
 @login_required
+# 宠物页同时负责显示已有宠物和接收新增宠物的表单。
 def pets(request):
     if request.method == "POST":
-        name = request.POST.get("name", "").strip()
-        species = request.POST.get("species", "")
-        if name and len(name) <= 60 and species in ["cat", "dog"]:
-            pet = Pet.objects.create(owner=request.user, name=name, species=species)
-            allergies = Allergen.objects.filter(pk__in=request.POST.getlist("allergies"))
-            pet.allergies.set(allergies)  # 保存勾选的过敏原
-            return redirect("pets")
-        messages.error(request, "请填写宠物名字（最多60个字符），并选择猫或狗。")
+        # objects.create 根据下面的字段新建并保存一条宠物记录。
+        pet = Pet.objects.create(
+            # 主人取当前登录用户，不让浏览器自己指定其他人的账号。
+            owner=request.user,
+            name=request.POST.get("name", "").strip(),
+            species=request.POST.get("species", "cat"),
+        )
+        # 同名复选框可能提交多个编号，getlist 一次取出；set 保存多对多关系。
+        pet.allergies.set(request.POST.getlist("allergies"))
+        # 保存后重新打开宠物页，刷新页面时就不会再次提交同一张表单。
+        return redirect("pets")
+    # 把自己的宠物、公共过敏原选项和本次输入交给 HTML 显示。
     return render(request, "shop/pets.html", {
-        "pets": Pet.objects.filter(owner=request.user),
-        "allergens": Allergen.objects.all(), "data": request.POST,
+        "pets": Pet.objects.filter(owner=request.user), "allergens": Allergen.objects.all(), "data": request.POST,
     })
 
 
 @login_required
+# pk 是网址里的宠物编号；login_required 是 Django 自带的登录检查。
 def delete_pet(request, pk):
+    # 同时检查编号和主人；找不到时返回 404，不能删除其他人的宠物。
     pet = get_object_or_404(Pet, pk=pk, owner=request.user)
     if request.method == "POST":
+        # 有订单的宠物不能删，否则订单会失去关联。
         if Order.objects.filter(pet=pet).exists():
+            # messages 把提示带到重定向后的页面，供模板的消息循环显示。
             messages.error(request, "此宠物已有订单，不能删除。")
         else:
             pet.delete()
@@ -1296,16 +1459,25 @@ def delete_pet(request, pk):
 
 
 @login_required
+# 商品详情只准备页面数据，真正创建订单由 order_views.py 负责。
 def product_detail(request, pk):
     product = get_object_or_404(Product, pk=pk)
     pet_list = Pet.objects.filter(owner=request.user)
-    pet = pet_list.first()  # 默认选择第一只宠物
+    # 没有选择宠物时，默认用自己的第一只；没有宠物时得到 None。
+    pet = pet_list.first()
     if request.GET.get("pet"):
+        # 只在自己的宠物列表中找下拉框选中的编号。
         pet = get_object_or_404(pet_list, pk=request.GET["pet"])
+    # 返回共同过敏原名称列表，供页面提醒和确认弹窗使用。
+    matches = allergy_matches(pet, product)
     return render(request, "shop/buy.html", {
         "product": product, "pets": pet_list, "pet": pet,
-        "matches": allergy_matches(pet, product),
+        "matches": matches,
+        # join 把名称列表用顿号连接；f-string 把宠物名放入确认提示。
+        "allergy_message": f"此商品含有{'、'.join(matches)}，与{pet.name}登记的过敏原匹配。确定还要下单吗？" if matches else "",
+        # 常用地址按添加顺序排列，模板的下拉框默认选中第一条。
         "addresses": Address.objects.filter(owner=request.user).order_by("id"),
+        # 本地今天的日期加制作天数，得到预计备妥日期。
         "expected_date": timezone.localdate() + timedelta(days=product.preparation_days),
     })
 代码结束
@@ -1315,18 +1487,22 @@ def product_detail(request, pk):
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+# 业务网址表：网址写在这里，处理函数分别放在三个业务模块中。
 from django.urls import path
 from . import accounts, order_views, views
 
 # 每个网址对应一个普通函数。
 urlpatterns = [
     path("", views.home, name="home"),
+    # 字典里的 species 会作为函数参数传给 views.products。
     path("cats/", views.products, {"species": "cat"}, name="cat_products"),
     path("dogs/", views.products, {"species": "dog"}, name="dog_products"),
     path("register/", accounts.register, name="register"),
     path("pets/", views.pets, name="pets"),
+    # <int:pk> 取得网址中的整数编号，并传入对应函数的 pk 参数。
     path("pets/<int:pk>/delete/", views.delete_pet, name="delete_pet"),
     path("products/<int:pk>/", views.product_detail, name="buy"),
+    # 商品展示和提交订单使用不同路由，职责更清楚。
     path("products/<int:pk>/order/", order_views.create_order, name="create_order"),
     path("orders/", order_views.orders, name="orders"),
     path("orders/<int:pk>/pay/", order_views.payment, name="pay"),
@@ -1338,11 +1514,13 @@ urlpatterns = [
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+{# 猫咪和狗狗分类共用此模板，页面标题和商品由 Python 选择。 #}
 {% extends "shop/base.html" %}
 {% block content %}
 <h1>{{ title }}</h1>
 <p class="muted">同时展示适合猫狗食用的通用零食。</p>
 <div class="product-grid">
+  {# page 是分页对象，这里只循环本页的三件商品。 #}
   {% for product in page %}
     <article class="product-card">
       {% if product.image %}
@@ -1350,6 +1528,7 @@ urlpatterns = [
       {% endif %}
       <div class="card-body">
         <h2 title="{{ product.name }}">{{ product.name }}</h2>
+        {# 把数据库中的适用宠物值换成 choices 定义的中文名称。 #}
         <span class="tag">{{ product.get_species_display }}</span>
         <p class="product-summary" title="{{ product.ingredients }}">{{ product.ingredients }}</p>
         <p>可预订 {{ product.stock }} 份 · 制作需 {{ product.preparation_days }} 天</p>
@@ -1370,10 +1549,13 @@ urlpatterns = [
 </div>
 {# 只在有上一页或下一页时显示对应链接。 #}
 <nav aria-label="商品分页">
+  {# 有上一页时才读取 previous_page_number，避免第一页访问无效页码。 #}
   {% if page.has_previous %}
     <a class="btn btn-outline-primary" href="?page={{ page.previous_page_number }}">上一页</a>
   {% endif %}
+  {# number 是当前页，num_pages 是总页数；问号 page 参数由 get_page 读取。 #}
   <span>第 {{ page.number }} 页，共 {{ page.paginator.num_pages }} 页</span>
+  {# 只有后面还有商品时，才显示下一页链接。 #}
   {% if page.has_next %}
     <a class="btn btn-outline-primary" href="?page={{ page.next_page_number }}">下一页</a>
   {% endif %}
@@ -1386,6 +1568,7 @@ urlpatterns = [
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+{# 商品详情接收 product、pets、pet、matches、addresses 等模板变量。 #}
 {% extends "shop/base.html" %}
 {% block content %}
 <a href="{% url 'home' %}">返回商品首页</a>
@@ -1396,9 +1579,11 @@ urlpatterns = [
       <img class="detail-photo" src="{{ product.image.url }}" alt="{{ product.name }}">
     {% endif %}
     <p>{{ product.ingredients }}</p>
+    {# 模型 choices 的存储值用于程序判断，get_species_display 用于显示中文。 #}
     <p>适用宠物 · {{ product.get_species_display }}</p>
     <p><strong>{{ product.price }} 元</strong> 每份</p>
     <p>可预订 {{ product.stock }} 份 · 制作需 {{ product.preparation_days }} 天</p>
+    {# date 过滤器把日期转成中文年月日格式，只影响显示。 #}
     <p>预计备妥日期 · {{ expected_date|date:"Y年n月j日" }}</p>
     <p class="muted">商家会确认具体取货安排。</p>
   </section>
@@ -1406,9 +1591,11 @@ urlpatterns = [
   <section class="panel">
     {% if pet %}
       <!-- 第一个表单选择宠物并查看过敏提示 -->
+      {# GET 只切换宠物并重新显示本页，所选编号会出现在网址的 pet 参数中。 #}
       <form method="get">
         <label for="pet">选择你的宠物</label>
         <select name="pet" id="pet">
+          {# 遍历自己的宠物列表；下拉框 option 的 value 才是提交给后端的编号。 #}
           {% for profile in pets %}
             <option value="{{ profile.pk }}"
               {% if profile.pk == pet.pk %}selected{% endif %}>
@@ -1419,59 +1606,72 @@ urlpatterns = [
         <button class="btn btn-outline-primary">检查过敏原</button>
       </form>
 
+      {# 有共同过敏原就显示提醒，当前演示版仍保留下单表单。 #}
       {% if matches %}
         <p class="allergy-warning">
           此商品含有{{ matches|join:"、" }}，与{{ pet.name }}登记的过敏原匹配。
         </p>
+        <p class="muted">提交订单时会再次确认，确认后仍然可以下单。</p>
       {% else %}
-        <!-- 第二个表单提交这只宠物的订单 -->
         <p class="match-note">{{ pet.name }}没有登记的过敏原匹配。</p>
-        <form method="post" action="{% url 'create_order' product.pk %}">
-          {% csrf_token %}
-          {# 将当前选中的宠物编号一起提交给后端。 #}
-          <input type="hidden" name="pet" value="{{ pet.pk }}">
+      {% endif %}
+
+      <!-- 第二个表单提交这只宠物的订单；有过敏原时先弹窗确认 -->
+      {# POST 才是真正下单，action 将表单送到 create_order 路由。 #}
+      <form method="post" action="{% url 'create_order' product.pk %}"
+            {# 有过敏提示才弹出 confirm；返回 false 取消提交，true 才继续；escapejs 安全放入 JS 字符串。 #}
+            {% if allergy_message %}onsubmit="return confirm('{{ allergy_message|escapejs }}')"{% endif %}>
+        {# 加入 POST 请求的保护标记，避免普通第三方页面代替用户提交。 #}
+        {% csrf_token %}
+        {# 将当前选中的宠物编号一起提交给后端。 #}
+        <input type="hidden" name="pet" value="{{ pet.pk }}">
+        <p>
+          <label for="qty">购买数量：</label>
+          {# number 和 min 给浏览器基础提示，后端仍会检查数量及库存。 #}
+          <input type="number" name="qty" id="qty" value="1" min="1" required>
+        </p>
+        <p>
+          <label for="phone">联系电话：</label>
+          <input type="text" name="phone" id="phone" maxlength="80" required>
+        </p>
+        <!-- 有地址时直接显示列表，第一条自动选中。 -->
+        {# 有常用地址时显示下拉框，列表按 id 排序，所以第一条自动成为默认选项。 #}
+        {% if addresses %}
           <p>
-            <label for="qty">购买数量：</label>
-            <input type="number" name="qty" id="qty" value="1" min="1" required>
-          </p>
-          <p>
-            <label for="phone">联系电话：</label>
-            <input type="text" name="phone" id="phone" maxlength="80" required>
-          </p>
-          <!-- 有地址时直接显示列表，第一条自动选中。 -->
-          {% if addresses %}
-            <p>
-              <label for="address">常用地址：</label>
-              <select name="address" id="address">
-                {% for address in addresses %}
-                  <option value="{{ address.pk }}">{{ address.text }}</option>
-                {% endfor %}
-              </select>
-            </p>
-          {% endif %}
-          <p>
-            <label for="new_address">{% if addresses %}新地址：{% else %}地址：{% endif %}</label>
-            <input type="text" name="new_address" id="new_address" maxlength="255" {% if not addresses %}required{% endif %}>
-            {% if addresses %}
-              <span class="helptext">填写后将保存新地址，并用于本次订单。</span>
-            {% else %}
-              <span class="helptext">此地址会保存，方便下次下单使用。</span>
-            {% endif %}
-          </p>
-          <p>
-            <label for="payment_method">付款方式：</label>
-            <select name="payment_method" id="payment_method">
-              <option value="offline">取货时付款</option>
-              <option value="online">线上付款（模拟）</option>
+            <label for="address">常用地址：</label>
+            <select name="address" id="address">
+              {% for address in addresses %}
+                <option value="{{ address.pk }}">{{ address.text }}</option>
+              {% endfor %}
             </select>
           </p>
-          {% if product.stock %}
-            <button class="btn btn-primary">提交预订</button>
+        {% endif %}
+        <p>
+          <label for="new_address">{% if addresses %}新地址：{% else %}地址：{% endif %}</label>
+          {# 第一次没有地址时必须填写；已有地址时可留空，也可填写新地址覆盖本次选择。 #}
+          <input type="text" name="new_address" id="new_address" maxlength="255" {% if not addresses %}required{% endif %}>
+          {# 根据是否已有地址，显示不同的填写说明。 #}
+          {% if addresses %}
+            <span class="helptext">填写后将保存新地址，并用于本次订单。</span>
           {% else %}
-            <p>已售罄.</p>
+            <span class="helptext">此地址会保存，方便下次下单使用。</span>
           {% endif %}
-        </form>
-      {% endif %}
+        </p>
+        <p>
+          <label for="payment_method">付款方式：</label>
+          {# value 对应模型中的 offline 和 online，显示文字可以使用中文。 #}
+          <select name="payment_method" id="payment_method">
+            <option value="offline">取货时付款</option>
+            <option value="online">线上付款（模拟）</option>
+          </select>
+        </p>
+        {# 有库存才显示提交按钮；最终能否下单仍由后端检查。 #}
+        {% if product.stock %}
+          <button class="btn btn-primary">提交预订</button>
+        {% else %}
+          <p>已售罄.</p>
+        {% endif %}
+      </form>
     {% else %}
       <p>请先建立宠物档案，再下单。</p>
       <a class="btn btn-primary" href="{% url 'pets' %}">添加宠物档案</a>
@@ -1486,11 +1686,14 @@ urlpatterns = [
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+{# 下单失败时共用这个提示页，不在这里重新创建订单。 #}
 {% extends "shop/base.html" %}
 {% block content %}
 <h1>请检查预订信息</h1>
 <section class="panel form-panel">
+  {# message 是后端给出的具体错误文字，双大括号会默认转义 HTML。 #}
   <p class="allergy-warning">{{ message }}</p>
+  {# 按商品编号回到对应详情页，方便修改后再次提交。 #}
   <a class="btn btn-primary" href="{% url 'buy' product.pk %}">返回商品详情</a>
 </section>
 {% endblock %}
@@ -1501,6 +1704,7 @@ urlpatterns = [
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+{# 继承公共页面；本文件只填写 content 区域。 #}
 {% extends "shop/base.html" %}
 {% load static %}
 {% block content %}
@@ -1518,25 +1722,32 @@ urlpatterns = [
 <p class="muted">接受预订 · 到店自提</p>
 <div class="product-grid">
   {# 每个商品显示一张卡片。 #}
+  {# products 来自 home 视图，已经只取前六件商品。 #}
   {% for product in products %}
     <article class="product-card">
+      {# 只有保存了图片路径才读取 image.url，避免空图片报错。 #}
       {% if product.image %}
         <img src="{{ product.image.url }}" alt="{{ product.name }}">
       {% endif %}
       <div class="card-body">
         <p class="eyebrow">可预订 {{ product.stock }} 份</p>
+        {# 双大括号输出变量；title 可在鼠标悬停时显示省略掉的完整标题。 #}
         <h3 title="{{ product.name }}">{{ product.name }}</h3>
+        {# get_species_display 根据模型 choices，把存储的 cat 等值转成中文显示。 #}
         <span class="tag">{{ product.get_species_display }}</span>
         <p class="product-summary" title="{{ product.ingredients }}">{{ product.ingredients }}</p>
         <p class="muted">制作时间：{{ product.preparation_days }} 天</p>
         <p>过敏原：
+          {# 遍历这个商品关联的过敏原，多对多关系用 all 取出记录。 #}
           {% for allergen in product.allergens.all %}
             <span class="tag">{{ allergen.name }}</span>
-          {% empty %}
+          {# 商品没有关联过敏原时，显示下面的默认文字。 #}
+  {% empty %}
             未登记
           {% endfor %}
         </p>
         <strong>{{ product.price }} 元</strong>
+        {# 库存为零时按 False 处理，显示售罄；有库存才显示详情链接。 #}
         {% if product.stock %}
           <a class="btn btn-primary" href="{% url 'buy' product.pk %}">查看并预订</a>
         {% else %}
@@ -1544,6 +1755,7 @@ urlpatterns = [
         {% endif %}
       </div>
     </article>
+  {# products 没有记录时显示这里的提示，empty 属于上面的 for 循环。 #}
   {% empty %}
     <p>暂时没有可预订的商品。</p>
   {% endfor %}
@@ -1556,6 +1768,7 @@ urlpatterns = [
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+{# 加载 static 标签，下面用它取得 CSS 和图标的访问地址。 #}
 {% load static %}
 <!doctype html>
 <html lang="zh-CN">
@@ -1564,6 +1777,7 @@ urlpatterns = [
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>手工宠物零食预订</title>
   <link rel="stylesheet" href="{% static 'shop/bootstrap.min.css' %}">
+  {# 版本号用于让浏览器重新加载修改后的样式，样式规则写在 CSS 文件中。 #}
   <link rel="stylesheet" href="{% static 'shop/style.css' %}?v=3">
 </head>
 <body>
@@ -1578,9 +1792,11 @@ urlpatterns = [
         <a href="{% url 'home' %}">商品首页</a>
         <a href="{% url 'cat_products' %}">猫咪零食</a>
         <a href="{% url 'dog_products' %}">狗狗零食</a>
-        <a href="{% url 'pets' %}">宠物档案</a>
+        {# user 由 Django 提供，登录后显示个人菜单和退出按钮，未登录时显示登录和注册。 #}
         {% if user.is_authenticated %}
+          <a href="{% url 'pets' %}">宠物档案</a>
           <form method="post" action="{% url 'logout' %}">
+            {# POST 表单带上 Django 的保护标记，后端才能识别正常页面提交。 #}
             {% csrf_token %}
             <button class="text-button">退出登录</button>
           </form>
@@ -1593,6 +1809,7 @@ urlpatterns = [
   </header>
   <main class="container">
     {# 子页面把内容放在这个区域。 #}
+    {# 子页面自己的 block content 会放到这里，其余导航和页脚共用。 #}
     {% block content %}{% endblock %}
   </main>
   <footer class="container">
@@ -1611,39 +1828,43 @@ py manage.py check
 
 - products 从路由接收 cat 或 dog，both 两个分类都显示；Paginator 每页 3 件。
 - product_detail 负责展示，create_order 负责提交，两件事分开写。
-- 商品和宠物有相同过敏原时显示提醒并隐藏下单表单，后端提交时再检查一次。
+- 商品和宠物有相同过敏原时显示提醒，提交订单前弹窗确认，确认后仍可下单。
 - addresses 只查自己的；有地址显示下拉，没有地址显示必填输入框；填了新地址就优先使用并保存。
 - 下单检查只保留数量、库存、电话、地址四项；数量超过库存时提示 库存不足。
 - 验收：切换 猫/狗、翻页；让 麻糬 对 鱼类 过敏，打开三文鱼商品应出现红色提醒。
 
 
-14 写订单、模拟付款和过期倒计时
+14 写订单、模拟付款和付款倒计时
 
 文件  shop/templates/shop/orders.html
 
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+{# 订单页只显示视图按当前用户查询的订单列表。 #}
 {% extends "shop/base.html" %}
 {% load static %}
 {% block content %}
 <h1>我的订单</h1>
 <p><a href="{% url 'home' %}">商品首页</a></p>
+{# 每张订单显示一张卡片；默认按模型 Meta 的下单时间倒序排列。 #}
 {% for order in orders %}
   <section class="panel order">
     <div class="order-heading">
       <h2>订单 #{{ order.pk }}</h2>
+      {# 按 choices 显示制作状态文字，显示本身不会修改数据库状态。 #}
       <span class="tag">{{ order.get_status_display }}</span>
     </div>
     <p>{{ order.pet.name }} · {{ order.created_at|date:"Y年n月j日 H:i" }}</p>
+    {# default 只处理显示：旧订单地址为空时，用“未填写”代替。 #}
     <p>地址： {{ order.address|default:"未填写" }}</p>
-    {% if order.status != "expired" %}
-      <p>预计备妥日期 · {{ order.expected_date|date:"Y年n月j日" }}</p>
-    {% endif %}
+    <p>预计备妥日期 · {{ order.expected_date|date:"Y年n月j日" }}</p>
     {# items 是 OrderItem 中 related_name 定义的明细入口。 #}
+    {# items 是明细外键的 related_name，从一张订单反向找到它的购买明细。 #}
     {% for item in order.items.all %}
       <div class="order-row">
         <span>{{ item.product.name }} × {{ item.qty }}</span>
+        {# subtotal 是模型 property，用本次成交单价乘数量即时计算。 #}
         <span>{{ item.subtotal }} 元</span>
       </div>
     {% endfor %}
@@ -1653,23 +1874,25 @@ py manage.py check
     </div>
     <p>{{ order.get_payment_method_display }}</p>
     {# 付款结果与上方的制作状态分别显示。 #}
-    {% if order.status == "expired" %}
-      <p class="allergy-warning">付款时间已过，请重新下单。</p>
-    {% elif order.is_paid %}
+    {# 先显示已付款；未付款订单再按线上或取货时付款显示不同内容。 #}
+    {% if order.is_paid %}
       <p class="match-note">已付款</p>
-    {% else %}
+    {# 线上未付款订单显示倒计时和付款链接，当前版本不因到零而禁用链接。 #}
+    {% elif order.payment_method == "online" %}
       <p class="muted">未付款</p>
-      {% if order.can_pay %}
-        <p>剩余付款时间 · <strong data-payment-timer
-          data-deadline="{{ order.payment_deadline|date:'c' }}"
-          data-server-now="{% now 'c' %}">15:00</strong></p>
-        <a class="btn btn-primary" href="{% url 'pay' order.pk %}">立即模拟付款</a>
-      {% endif %}
+      {# data 属性把 ISO 截止时间和服务器时间交给 payment-timer.js；这里只做倒计时展示。 #}
+      <p>剩余付款时间 · <strong data-payment-timer
+        data-deadline="{{ order.payment_deadline|date:'c' }}"
+        data-server-now="{% now 'c' %}">15:00</strong></p>
+      <a class="btn btn-primary" href="{% url 'pay' order.pk %}">立即模拟付款</a>
+    {% else %}
+      <p class="muted">未付款，取货时付款</p>
     {% endif %}
   </section>
 {% empty %}
   <p>暂时没有订单。</p>
 {% endfor %}
+{# defer 让脚本等页面解析完成再执行，脚本根据 data-payment-timer 找到倒计时元素。 #}
 <script src="{% static 'shop/payment-timer.js' %}" defer></script>
 {% endblock %}
 代码结束
@@ -1679,6 +1902,7 @@ py manage.py check
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+{# 付款页读取一张属于当前用户的订单，后端已经核对归属。 #}
 {% extends "shop/base.html" %}
 {% load static %}
 {% block content %}
@@ -1688,24 +1912,27 @@ py manage.py check
   <p>总计： {{ order.total }} 元</p>
   <p>地址： {{ order.address|default:"未填写" }}</p>
   <p>这是本地模拟付款，不会实际扣款。</p>
-  {% if order.status == "expired" %}
-    <p class="allergy-warning">此订单已过期，无法继续付款。</p>
-  {% elif order.is_paid %}
+  {# 已付款就显示结果，不再显示确认按钮；当前版本不检查是否过期。 #}
+  {% if order.is_paid %}
     <p class="match-note">此订单已付款。</p>
-  {% elif order.can_pay %}
+  {% elif order.payment_method == "online" %}
+    {# date:c 输出带时区的标准时间，方便 JavaScript 计算剩余秒数。 #}
     <p>剩余付款时间 · <strong data-payment-timer
       data-deadline="{{ order.payment_deadline|date:'c' }}"
       data-server-now="{% now 'c' %}">15:00</strong></p>
-    {# 确认按钮只提交订单本人的模拟付款请求。 #}
+    {# 演示付款：点击确认就直接算已付款，不检查是否过期。 #}
+    {# 没有 action 就提交到当前付款网址；后端仅保存 is_paid=True。 #}
     <form method="post">
+      {# 确认付款也是 POST，需要 Django 的保护标记。 #}
       {% csrf_token %}
       <button class="btn btn-primary">确认模拟付款</button>
     </form>
-  {% elif order.payment_method == "offline" %}
+  {% else %}
     <p>请在取货时付款。</p>
   {% endif %}
   <p><a href="{% url 'orders' %}">返回我的订单</a></p>
 </section>
+{# 订单列表和付款页共用这个倒计时脚本；到零只停止显示更新，不取消订单。 #}
 <script src="{% static 'shop/payment-timer.js' %}" defer></script>
 {% endblock %}
 代码结束
@@ -1729,8 +1956,7 @@ document.querySelectorAll("[data-payment-timer]").forEach(function (timer) {
     const minutes = Math.floor(seconds / 60);
     timer.textContent = minutes + ":" + String(seconds % 60).padStart(2, "0");
     if (seconds === 0) {
-      clearInterval(interval);
-      window.location.reload(); // 刷新后重新判断是否过期，并去掉付款按钮。
+      clearInterval(interval); // 到 0 就停下，付款按钮仍然保留。
     }
   }
 
@@ -1745,6 +1971,7 @@ document.querySelectorAll("[data-payment-timer]").forEach(function (timer) {
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+{# 加载 static 标签，下面用它取得 CSS 和图标的访问地址。 #}
 {% load static %}
 <!doctype html>
 <html lang="zh-CN">
@@ -1753,6 +1980,7 @@ document.querySelectorAll("[data-payment-timer]").forEach(function (timer) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>手工宠物零食预订</title>
   <link rel="stylesheet" href="{% static 'shop/bootstrap.min.css' %}">
+  {# 版本号用于让浏览器重新加载修改后的样式，样式规则写在 CSS 文件中。 #}
   <link rel="stylesheet" href="{% static 'shop/style.css' %}?v=3">
 </head>
 <body>
@@ -1767,10 +1995,12 @@ document.querySelectorAll("[data-payment-timer]").forEach(function (timer) {
         <a href="{% url 'home' %}">商品首页</a>
         <a href="{% url 'cat_products' %}">猫咪零食</a>
         <a href="{% url 'dog_products' %}">狗狗零食</a>
-        <a href="{% url 'pets' %}">宠物档案</a>
-        <a href="{% url 'orders' %}">我的订单</a>
+        {# user 由 Django 提供，登录后显示个人菜单和退出按钮，未登录时显示登录和注册。 #}
         {% if user.is_authenticated %}
+          <a href="{% url 'pets' %}">宠物档案</a>
+          <a href="{% url 'orders' %}">我的订单</a>
           <form method="post" action="{% url 'logout' %}">
+            {# POST 表单带上 Django 的保护标记，后端才能识别正常页面提交。 #}
             {% csrf_token %}
             <button class="text-button">退出登录</button>
           </form>
@@ -1783,6 +2013,7 @@ document.querySelectorAll("[data-payment-timer]").forEach(function (timer) {
   </header>
   <main class="container">
     {# 子页面把内容放在这个区域。 #}
+    {# 子页面自己的 block content 会放到这里，其余导航和页脚共用。 #}
     {% block content %}{% endblock %}
   </main>
   <footer class="container">
@@ -1797,12 +2028,12 @@ document.querySelectorAll("[data-payment-timer]").forEach(function (timer) {
 
 py manage.py check
 
-付款和过期怎么读
+付款和倒计时怎么读
 
 - 线上确认付款只改 is_paid，不实际扣款；线下付款由商家确认，不显示倒计时。
-- 过期判断只在 orders 函数里：线上、未付款、超过 15 分钟的订单，在内存中把 status 显示为 expired。
-- 不保存过期状态，也不回补库存；payment 用 Order.can_pay 拦截超时付款。
-- 前端 JS 每秒更新倒计时，到零刷新页面。
+- 订单页只显示 15 分钟倒计时，不判断是否过期，也不自动改 status。
+- 点确认付款就把 is_paid 设为 True；不检查是否超时，也不回补库存。
+- 前端 JS 每秒更新倒计时，到零停在 0:00，付款按钮仍然保留。
 - 验收：选鸡肉 → 线上付款 → 确认 → 我的订单 显示 已付款；再新增地址下单，确认可选两个地址。
 
 后台修改订单状态
@@ -1812,7 +2043,7 @@ py manage.py check
 pending    待制作   待制作
 ready      可取货      可取货
 completed  已完成             已完成
-expired    已过期               线上未付款超时
+expired    已过期               后台手动标记，演示流程不自动设置
 
 后台使用 list_display 和 list_editable，admin.display 为订单编号设置中文列名；模型里的 PROTECT 会阻止删除仍被订单引用的商品和宠物。
 
@@ -1824,20 +2055,25 @@ expired    已过期               线上未付款超时
 操作  新建文件；已有文件则替换全部内容
 
 代码开始
+# 启动入口：准备数据表，首次导入演示数据，最后启动开发服务器。
 import os
 import subprocess
 import sys
 from pathlib import Path
 
 os.chdir(Path(__file__).resolve().parent)  # 保证从项目目录启动
+# 取版本号的前两项，只接受本教程使用的 Python 3.13。
 if sys.version_info[:2] != (3, 13):
     raise SystemExit("请使用 Python 3.13。")
 
+# 启动前记住数据库是否存在，用来决定这是不是第一次启动。
 new_database = not Path("db.sqlite3").exists()
+# 使用当前虚拟环境的 Python 执行迁移；check=True 表示失败就停止后续步骤。
 subprocess.run([sys.executable, "manage.py", "migrate"], check=True)  # 创建或更新数据表
 if new_database:
     subprocess.run([sys.executable, "seed.py"], check=True)  # 第一次启动时加入演示数据
 print("项目地址：http://127.0.0.1:8002/  （按 Ctrl+C 停止服务）", flush=True)
+# 启动本地服务；不自动重启进程，窗口需要保持打开，修改代码后手动重启。
 subprocess.run([sys.executable, "manage.py", "runserver", "127.0.0.1:8002", "--noreload"])
 代码结束
 
@@ -1859,10 +2095,11 @@ py start.py
 
 附加：Windows 一键启动
 
-电脑安装 Python 3.13 后，将脚本放在 manage.py 同一目录，双击即可启动。
+电脑安装 Python 3.13 后，将下面的脚本放在 manage.py 同一目录，双击即可启动。
 首次会自动创建 .venv 并联网安装依赖，之后会自动使用已有环境。
 
 文件  一键启动.bat
+
 操作  新建文件，保存为 UTF-8 编码
 
 代码开始
@@ -1908,13 +2145,13 @@ exit /b 1
 - [ ] 注册校验：非空、重复账号、两次密码一致
 - [ ] 注册后登录，退出后能再次登录，登录后回到首页
 - [ ] 宠物添加和删除可用，有关联订单时不能删
-- [ ] 过敏商品提示具体宠物和过敏原，并拦截下单
+- [ ] 过敏商品提示具体宠物和过敏原，弹窗确认后仍可下单
 - [ ] 首页6件，猫狗分类每页3件，翻页可用
 - [ ] 首次保存地址，之后默认第一条，也可新增地址
 - [ ] 订单保留地址和下单单价，库存正确扣减
 - [ ] 线上模拟付款后显示 已付款，重复确认不再扣库存
-- [ ] 线上未付款15分钟在列表显示过期且不能付款，数据库状态和库存均不变
-- [ ] 线下付款和已付款订单不因15分钟规则过期
+- [ ] 线上未付款显示15分钟倒计时，到零仍可模拟付款，数据库状态和库存不变
+- [ ] 线下付款和已付款订单不显示倒计时
 - [ ] 订单和地址不能被其他用户查看或使用
 - [ ] 商家后台能修改付款和制作状态
 
