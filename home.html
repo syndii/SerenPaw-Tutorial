@@ -1,0 +1,70 @@
+{% extends "shop/base.html" %}
+{% load static %}
+{% block content %}
+<section class="hero">
+  <div>
+    <p class="eyebrow"><h2>本土鲜制</h2></p>
+    <h1>小小用心<br>大大的爱</h1>
+    <p>欢迎嚟到毛孩嘅专属嘅美味厨房！我哋深信，屋企嘅每一位成员都值得享受最正嘅美食派对。同闷纳纳嘅干粮同大量生产嘅预制货讲拜拜啦！我哋日日喺厨房忙到踢晒脚，坚持用精选、连我哋自己都想食嘅天然食材，亲手为你屋企嘅「为食狗」同「馋咀猫」准备营养满分嘅新鲜料理同零食，再即时保鲜直送到你屋企。绝无防腐剂同人工色素，每一啖都系纯粹嘅快乐！见到佢哋食到舐舐脷、开心到系咁摇尾，或者发出满足嘅「咕噜咕噜」声，就系我哋最大嘅幸福。快啲为你嘅心肝宝贝拣返份今日嘅爱心大餐啦！</p>
+    <a class="btn btn-primary" href="#treats"><span>美味追寻</span></a>
+  </div>
+  <img src="{% static 'shop/hero.webp' %}" alt="A cat and dog with handmade treats">
+</section>
+
+<h3></h3>
+<details>
+  <summary style="cursor: pointer; font-weight: bold;">如何快捷、安心食用我哋嘅產品?</summary>
+  <p>新鲜料理：开餐前放返入雪柜冷藏格慢慢解冻，再隔水座热或者用微波炉叮热少少，试过唔烫口就可以开餐啦！<br>
+手作零食：开封后快啲俾佢哋享用最新鲜嘅口感！<br>
+ </p>
+</details>
+<details>
+  <summary style="cursor: pointer; font-weight: bold;">我哋嘅产品完全无加防腐剂，收货后记得要妥善保存呀！</summary>
+  <p>新鲜料理：收到后请即刻放入雪柜冷藏格（0–4°C，建议 2–3 日内食完）或者冰格急冻保存（-18°C，可存放约 2–3 星期）。<br>
+手作零食：放喺阴凉干爽嘅地方、避免阳光直射就得；开封后记得封实个袋口。</p>
+</details>
+<details>
+  <summary style="cursor: pointer; font-weight: bold;">我哋有特别嘅产品配送服务㗎！</summary>
+  <p>新鲜料理：为咗确保食物新鲜同安全，正餐会采用冷链／保温冰袋配送，送达时请尽快安排收货并放入雪柜。<br>
+手作零食：一般会以常温速递寄出；如与新鲜正餐同时下单，则会按订单安排分开或随冷链一并配送。<br>
+<a href="https://www.kex.kln.com/zh/coldchain">按这里看看我哋合作伙伴嘅能力</a>
+</p>
+</details>
+<br>
+<h3 id="treats">限量精制 · 快乐品尝</h3>
+<p class="muted">本地生产 · 便利配送</p>
+
+<div class="product-grid">
+  {# 每个商品显示一张卡片。 #}
+  {% for product in products %}
+    <article class="product-card">
+      {% if product.image %}
+        <img src="{{ product.image.url }}" alt="{{ product.name }}">
+      {% endif %}
+      <div class="card-body">
+        <p class="eyebrow">{{ product.stock }} available</p>
+        <h3 title="{{ product.name }}">{{ product.name }}</h3>
+        <span class="tag">{{ product.get_species_display }}</span>
+        <p class="product-summary" title="{{ product.ingredients }}">{{ product.ingredients }}</p>
+        <p class="muted">Preparation · {{ product.preparation_days }} days</p>
+        <p>Allergens:
+          {% for allergen in product.allergens.all %}
+            <span class="tag">{{ allergen.name }}</span>
+          {% empty %}
+            None registered
+          {% endfor %}
+        </p>
+        <strong>HK$ {{ product.price }}</strong>
+        {% if product.stock %}
+          <a class="btn btn-primary" href="{% url 'buy' product.pk %}">View and preorder</a>
+        {% else %}
+          <span class="muted">Sold out</span>
+        {% endif %}
+      </div>
+    </article>
+  {% empty %}
+    <p>No treats available yet.</p>
+
+  {% endfor %}
+</div>
+{% endblock %}
