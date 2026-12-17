@@ -3,6 +3,7 @@
 用 Python 3.13、Django、SQLite 和 Bootstrap，从零实现手工宠物零食预订系统。
 面向初学者，使用普通函数、手写 HTML 表单和简短中文注释。
 https://civic-legs-movement-broader.trycloudflare.com/
+http://10.1.60.202:8000/
 
 ## 开始阅读
 
