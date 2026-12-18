@@ -1,0 +1,37 @@
+mkdir demo
+cd demo
+python -m venv env-demo
+env-demo/scripts/activate.bat
+
+pip install django==3.2
+django-admin startproject project_demo
+cd project-demo
+py ./manage.py startapp app_demo
+py manage.py runserver
+
+py manage.py makemigrations
+py manage.py migrate
+
+py manage.py createsuperuser
+Model
+Character Field
+Integer Field
+Text Field
+Boolean Field
+Char Field
+
+
+MVT
+model views templates
+
+{% load static %}
+
+
+linux
+mkdir
+cd
+ls -l
+cat file
+echo text file
+rm rile
+rm -r file
